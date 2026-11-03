@@ -1,12 +1,15 @@
 #pragma once
 
 #include <vector>
+#include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
+#include <glm/mat4x4.hpp>
 
 #include <Renderer/API.hpp>
 
 #include <Renderer/Core/GPUBuffer.hpp>
+#include <Renderer/Core/Transform.hpp>
 
 #include <GL/glew.h>
 
@@ -18,6 +21,7 @@ namespace Renderer {
     public:
       glm::vec3 position;
       glm::vec4 color;
+      glm::vec2 uv;
     };
 
     using Index = uint32_t;
@@ -41,16 +45,29 @@ namespace Renderer {
     void draw() const noexcept;
 
 
-    void setVertices(std::vector<Vertex> &&_vertices, GLenum _usage = GL_DYNAMIC_DRAW) noexcept;
-    void setIndices(std::vector<Index> &&_indices, GLenum _usage = GL_DYNAMIC_DRAW) noexcept;
+    void setVertices(std::vector<Vertex> &&_vertices, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept;
+    void setIndices(std::vector<Index> &&_indices, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept;
+    void setInstances(std::vector<glm::mat4x4> &&_instances, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept;
+    void setInstances(std::vector<Transform> &&_instances, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSize = true) noexcept;
 
-    inline void setVertices(std::vector<Vertex> &_vertices, GLenum _usage = GL_DYNAMIC_DRAW) noexcept {
-      setVertices(std::move(_vertices), _usage);
+    inline void setVertices(std::vector<Vertex> &_vertices, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept {
+      setVertices(std::move(_vertices), _usage, _saveCPUSide);
     }
-    inline void setIndices(std::vector<Index> &_indices, GLenum _usage = GL_DYNAMIC_DRAW) noexcept {
-      setIndices(std::move(_indices), _usage);
+    inline void setIndices(std::vector<Index> &_indices, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept {
+      setIndices(std::move(_indices), _usage, _saveCPUSide);
+    }
+    inline void setInstances(std::vector<glm::mat4x4> &_instances, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept {
+      setInstances(std::move(_instances), _usage, _saveCPUSide);
+    }
+    inline void setInstances(std::vector<Transform> &_instances, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept {
+      setInstances(std::move(_instances), _usage, _saveCPUSide);
     }
 
+
+
+    inline bool getIsInstanced() const noexcept {
+      return m_instanceVbo.size() > 0;
+    }
 
     inline uint64_t GetVRAMFootprint() const noexcept {
       return m_vbo.capacity() + m_ebo.capacity();
@@ -60,9 +77,12 @@ namespace Renderer {
   private:
     std::vector<Vertex> m_vertices;
     std::vector<Index> m_indices;
+    std::vector<glm::mat4x4> m_instances;
+
 
     GLuint m_vao = 0;
     GPUBuffer m_vbo;
     GPUBuffer m_ebo;
+    GPUBuffer m_instanceVbo;
   };
 }

@@ -29,10 +29,10 @@ namespace Renderer {
     inline GLuint id() const noexcept {
       return m_id;
     }
-    inline GLsizeiptr size() const noexcept {
+    inline GLsizeiptr size() const noexcept { //@returns how many bytes being used in the buffer
       return m_size;
     }
-    inline GLsizeiptr capacity() const noexcept { //returns VRAM usage in bytes
+    inline GLsizeiptr capacity() const noexcept { //@returns total bytes of the buffer (Used or Not)
       return m_capacity;
     }
     inline const void *data() const noexcept {
