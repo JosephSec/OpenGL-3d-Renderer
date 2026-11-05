@@ -156,7 +156,7 @@ int main(int argc, char *argv[]) {
   skybox();
   skybox.loadFromFolder(System::PATH+"/assets/skyboxs/OvercastSunset");
   
-  LoadPrimitiveShowcase();
+  LoadMeshShowcase();
 
 
   while(Renderer::Core::window->isOpen()) {
@@ -242,7 +242,7 @@ int main(int argc, char *argv[]) {
       User::update();
 
 
-      UpdatePrimitiveShowcase(System::deltaTime);
+      UpdateMeshShowcase(System::deltaTime);
     } //Update
 
     { //Render
