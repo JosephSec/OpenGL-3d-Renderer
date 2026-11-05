@@ -13,6 +13,10 @@ glm::quat Transform::LookAtRotation(const glm::vec3 _start, const glm::vec3 _end
   return glm::quatLookAt(glm::normalize(direction), _up);
 }
 
+glm::vec3 Transform::Apply(const glm::vec3 _vec, const glm::mat4x4 &_matrix) noexcept {
+  return glm::vec3(_matrix * glm::vec4(_vec, 1.0f));
+}
+
 
 
 Transform::Transform(

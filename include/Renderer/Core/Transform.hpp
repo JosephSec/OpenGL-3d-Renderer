@@ -13,6 +13,11 @@ namespace Renderer {
   public:
     static glm::quat LookAtRotation(const glm::vec3 _start, const glm::vec3 _end, const glm::vec3 _up);
 
+    static glm::vec3 Apply(const glm::vec3 _vec, const glm::mat4x4 &_matrix) noexcept;
+    static inline glm::vec3 Apply(const glm::vec3 _vec, const Transform &_transform) noexcept {
+      return Apply(_vec, _transform.getModelMatrix());
+    }
+
 
 
     Transform(

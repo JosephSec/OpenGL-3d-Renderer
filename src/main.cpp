@@ -7,20 +7,48 @@
 #include <Renderer/Core/Texture.hpp>
 #include <Renderer/Core/Skybox.hpp>
 #include <Renderer/Component/Camera.hpp>
-#include <Renderer/Hardware/GPU.hpp>
-#include <Renderer/Hardware/Monitor.hpp>
+#include <Renderer/Utils/MeshCreator.hpp>
 
+#include <Editor/Core.hpp>
 #include <Editor/UI/PerformanceOverlay.hpp>
 
 #include <random>
 #include <chrono>
+#include <map>
 
 #include <iostream>
 
 #include <windows.h>
 
-static bool s_borderless = false;
 
+namespace Renderer {
+  class RenderCommand {
+  public:
+    void draw() const noexcept {
+      if(mesh && shader) {
+        shader->use();
+        shader->setUniform("uModel", transform.getModelMatrix());
+        shader->setUniform("uInstanced", false);
+
+        mesh->use();
+        mesh->draw(drawMode);
+      }
+    }
+
+    Mesh *mesh;
+    Shader *shader;
+    Transform transform;
+    GLenum drawMode = GL_TRIANGLES;
+  };
+}
+
+static std::vector<Renderer::RenderCommand> renderCommands;
+static std::vector<Renderer::Mesh> meshes;
+static std::map<std::string, Renderer::Shader> shaders;
+#include <Scenes.inl>
+
+
+static bool s_borderless = false;
 void toggleBorderlessFullscreen(sf::RenderWindow &w) {
   static LONG_PTR prevStyle = 0;
   static RECT     prevRect{};
@@ -116,61 +144,20 @@ int main(int argc, char *argv[]) {
   Renderer::Core::init(true);
   Renderer::Core::window->setActive(true);
   initPost(Renderer::Core::windowSize);
-  Editor::UI::PerformanceOverlay::init();
+  Editor::Core::init(sf::Font(System::PATH+"/assets/Roboto.ttf"));
 
-  sf::Font font(System::PATH+"/assets/Roboto.ttf");
-
-  Renderer::Shader unlitShader("Unlit");
-  Renderer::Shader postShader("PostProcess");
-  Renderer::Shader skyboxShader("Skybox");
-  Renderer::Shader waterShader("Water");
+  shaders["Unlit"] = Renderer::Shader("Unlit");
+  shaders["PostProcess"] = Renderer::Shader("PostProcess");
+  shaders["Skybox"] = Renderer::Shader("Skybox");
 
   Renderer::Camera *camera = new Renderer::Camera();
-  camera->farPlane = 100000;
+  camera->farPlane = 1000;
 
   skybox();
-  skybox.loadFromFolder(System::PATH+"/assets/skyboxs/StormyNight");
-
-
-  glm::ivec2 size = glm::ivec2{2000,2000};
-  float spacing = .5f;
-
-  Renderer::Mesh water; {
-    water();
-
-    std::vector<Renderer::Mesh::Vertex> vertices((size.x + 1) * (size.y + 1));
-    for(int y = 0; y <= size.y; y++) {
-      for(int x = 0; x <= size.x; x++) {
-        vertices[x + y * (size.x + 1)] = Renderer::Mesh::Vertex{
-          glm::vec3{x - static_cast<float>(size.x + 1) / 2.0f, 0, -(y - static_cast<float>(size.y + 1) / 2.0f)} * spacing,
-          {0,0,1,1},
-        };
-      }
-    }
-    water.setVertices(vertices, GL_STATIC_DRAW, false);
-
-    std::vector<Renderer::Mesh::Index> indices(size.x * size.y * 6);
-    for(int y = 0; y < size.y; y++) {
-      for(int x = 0; x < size.x; x++) {
-        const uint64_t start = (static_cast<uint64_t>(x) + static_cast<uint64_t>(y) * size.x) * 6;
-
-        const Renderer::Mesh::Index a = x + y * (size.x + 1);
-        const Renderer::Mesh::Index b = a + size.x + 1;
-        const Renderer::Mesh::Index c = b + 1;
-        const Renderer::Mesh::Index d = a + 1;
-
-        indices[start + 0] = a;
-        indices[start + 1] = b;
-        indices[start + 2] = c;
-
-        indices[start + 3] = a;
-        indices[start + 4] = c;
-        indices[start + 5] = d;
-      }
-    }
-    water.setIndices(indices, GL_STATIC_DRAW, false);
-  }
+  skybox.loadFromFolder(System::PATH+"/assets/skyboxs/OvercastSunset");
   
+  LoadPrimitiveShowcase();
+
 
   while(Renderer::Core::window->isOpen()) {
     while(const auto &eventOpt = Renderer::Core::window->pollEvent()) {
@@ -203,16 +190,7 @@ int main(int argc, char *argv[]) {
 
     { //Update
       System::update();
-
-      { //Check if window moved
-        static sf::Vector2i windowLastPosition = Renderer::Core::window->getPosition();
-        const sf::Vector2i windowCurrentPosition = Renderer::Core::window->getPosition();
-        if(windowCurrentPosition != windowLastPosition) {
-          windowLastPosition = windowCurrentPosition;
-          Renderer::Monitor::RefreshRate = Renderer::Monitor::GetCurrentMonitorRefreshRate();
-          Editor::UI::PerformanceOverlay::fpsGraph.max = Renderer::Monitor::RefreshRate;
-        }
-      } //Check if window moved
+      Editor::Core::update(System::deltaTime);
 
       if(sf::Mouse::isButtonPressed(sf::Mouse::Button::Right)) { //Camera Control
         static constexpr float slowModeSpeed = 5;
@@ -244,30 +222,27 @@ int main(int argc, char *argv[]) {
         }
       } //Camera Control
 
-      Editor::UI::PerformanceOverlay::update(System::deltaTime);
-
       { //Shader Uniforms
         const glm::mat4x4 projMat = camera->getProjectionMatrix(Renderer::Core::windowSize);
         const glm::mat4x4 viewMat = camera->getViewMatrix();
 
-        unlitShader.use();
-        unlitShader.setUniform("uProj", projMat);
-        unlitShader.setUniform("uView", viewMat);
+        shaders["Unlit"].use();
+        shaders["Unlit"].setUniform("uProj", projMat);
+        shaders["Unlit"].setUniform("uView", viewMat);
 
-        waterShader.use();
-        waterShader.setUniform("uProj", projMat);
-        waterShader.setUniform("uView", viewMat);
+        shaders["PostProcess"].use();
+        shaders["PostProcess"].setUniform("uProj", projMat);
+        shaders["PostProcess"].setUniform("uView", viewMat);
 
-        postShader.use();
-        postShader.setUniform("uProj", projMat);
-        postShader.setUniform("uView", viewMat);
-
-        skyboxShader.use();
-        skyboxShader.setUniform("uProj", projMat);
-        skyboxShader.setUniform("uView", viewMat);
+        shaders["Skybox"].use();
+        shaders["Skybox"].setUniform("uProj", projMat);
+        shaders["Skybox"].setUniform("uView", viewMat);
       } //Shader Uniforms
 
       User::update();
+
+
+      UpdatePrimitiveShowcase(System::deltaTime);
     } //Update
 
     { //Render
@@ -279,8 +254,7 @@ int main(int argc, char *argv[]) {
           glDepthMask(GL_TRUE);
           glDepthFunc(GL_LESS);
 
-          // glEnable(GL_CULL_FACE);
-          glDisable(GL_CULL_FACE);
+          glEnable(GL_CULL_FACE);
           glCullFace(GL_BACK);
           glFrontFace(GL_CW);
           glDisable(GL_BLEND);
@@ -292,38 +266,11 @@ int main(int argc, char *argv[]) {
         } //GL Init
 
         if(doPost) beginPost();
-        skybox.draw(&skyboxShader, camera);
-        { //Water
-          waterShader.use();
-          waterShader.setUniform("uModel", Renderer::Transform().getModelMatrix());
+        skybox.draw(&shaders["Skybox"], camera);
 
-          waterShader.setUniform("uCamPos", camera->transform.position);
-          waterShader.setUniform("uSunDir", glm::normalize(glm::vec3{1,.08f,-1}));
-          waterShader.setUniform("uSunColor", glm::vec3{.75f, .82f, 1.0f} * 1.5f);
+        for(const Renderer::RenderCommand &cmd : renderCommands) cmd.draw();
 
-          // Wave shape
-          waterShader.setUniform("uWindSpeed", 30.0f);       // shader clamps to 2..30, so 200 was acting as 30
-          waterShader.setUniform("uAmplitudeScale", 3.5f);   // the real "wave height" knob, linear multiplier
-          waterShader.setUniform("uChoppiness", 2.2f);       // sharper crests, pinched troughs
-          waterShader.setUniform("uWindDir", glm::vec2{1,0.6f});
-
-          // Whitecaps
-          waterShader.setUniform("uFoamThreshold", .45f);    // lower = more foam
-          waterShader.setUniform("uFoamIntensity", 1.3f);
-
-          waterShader.setUniform("uFogColor", glm::vec4{.68f,.74f,.78f,1});
-          waterShader.setUniform("uFogDensity", .1f);
-
-          waterShader.setUniform("uMeshSpacing", spacing);
-          waterShader.setUniform("uSky", 1);
-          waterShader.setUniform("uTime", t);
-
-          skybox.bindUnit(1);
-
-          water.use();
-          water.draw();
-        } //Water
-        if(doPost) endPost(&postShader, camera, t);
+        if(doPost) endPost(&shaders["PostProcess"], camera, t);
       } //Scene
       { //UI
         { //GL Init
@@ -338,11 +285,10 @@ int main(int argc, char *argv[]) {
         } //GL Init
 
 
-        Editor::UI::PerformanceOverlay::draw(font);
+        Editor::Core::draw();
 
         Renderer::Core::window->popGLStates();
       } //UI
-
 
 
       Renderer::Core::display();

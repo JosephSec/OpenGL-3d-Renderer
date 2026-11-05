@@ -29,13 +29,6 @@ void Core::init(bool _enableVSync) {
   glFrontFace(GL_CW);
   glCullFace(GL_BACK);
 }
-void Core::clear() {
-  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-}
-void Core::display() {
-  window->display();
-}
-void Core::end() {}
 
 void Core::UpdateWindowSize() {
   windowSize = glm::vec2{window->getSize().x, window->getSize().y};
@@ -44,3 +37,12 @@ void Core::UpdateWindowSize() {
 
   glViewport(0,0, windowSize.x,windowSize.y);
 }
+
+void Core::clear() {
+  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+}
+void Core::display() {
+  window->display();
+}
+
+void Core::end() {}

@@ -21,6 +21,18 @@ Mesh::Mesh(Mesh &&_o) {
   m_ebo         = std::move(_o.m_ebo);
   m_instanceVbo = std::move(_o.m_instanceVbo);
 }
+Mesh &Mesh::operator=(Mesh &&_o) {
+  m_vertices = std::move(_o.m_vertices);
+  m_indices = std::move(_o.m_indices);
+  m_instances = std::move(_o.m_instances);
+
+  m_vao         = std::exchange(_o.m_vao, 0);
+  m_vbo         = std::move(_o.m_vbo);
+  m_ebo         = std::move(_o.m_ebo);
+  m_instanceVbo = std::move(_o.m_instanceVbo);
+
+  return *this;
+}
 
 
 void Mesh::operator()() noexcept {
@@ -63,9 +75,9 @@ void Mesh::operator()() noexcept {
 void Mesh::use() const noexcept {
   glBindVertexArray(m_vao);
 }
-void Mesh::draw() const noexcept {
-  if(getIsInstanced() == true) glDrawElementsInstanced(GL_TRIANGLES, m_ebo.size() / sizeof(Index), GL_INDEX_TYPE, nullptr, m_instanceVbo.size() / sizeof(glm::mat4x4));
-  else glDrawElements(GL_TRIANGLES, m_ebo.size() / sizeof(Index), GL_INDEX_TYPE, nullptr);
+void Mesh::draw(GLenum _mode) const noexcept {
+  if(getIsInstanced() == true) glDrawElementsInstanced(_mode, m_ebo.size() / sizeof(Index), GL_INDEX_TYPE, nullptr, m_instanceVbo.size() / sizeof(glm::mat4x4));
+  else glDrawElements(_mode, m_ebo.size() / sizeof(Index), GL_INDEX_TYPE, nullptr);
 }
 
 

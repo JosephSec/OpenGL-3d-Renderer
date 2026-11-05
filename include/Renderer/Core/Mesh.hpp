@@ -22,6 +22,7 @@ namespace Renderer {
       glm::vec3 position;
       glm::vec4 color;
       glm::vec2 uv;
+      glm::vec3 normal;
     };
 
     using Index = uint32_t;
@@ -42,7 +43,18 @@ namespace Renderer {
     void operator()() noexcept;
 
     void use() const noexcept;
-    void draw() const noexcept;
+    void draw(GLenum _mode = GL_TRIANGLES) const noexcept;
+
+
+    template <typename F>
+    void editVertices(F &&_f) noexcept {
+      setVertices(_f(m_vertices), GL_DYNAMIC_DRAW, true);
+    }
+
+    template <typename F>
+    void editIndices(F &&_f) noexcept {
+      setIndices(_f(m_indices), GL_DYNAMIC_DRAW, true);
+    }
 
 
     void setVertices(std::vector<Vertex> &&_vertices, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept;
@@ -64,6 +76,13 @@ namespace Renderer {
     }
 
 
+
+    inline const std::vector<Vertex> &getVertices() const noexcept {
+      return m_vertices;
+    }
+    inline const std::vector<Index> &getIndices() const noexcept {
+      return m_indices;
+    }
 
     inline bool getIsInstanced() const noexcept {
       return m_instanceVbo.size() > 0;
