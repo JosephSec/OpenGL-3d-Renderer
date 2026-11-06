@@ -9,7 +9,7 @@
 #include <Renderer/Component/Camera.hpp>
 #include <Renderer/Utils/MeshCreator.hpp>
 
-#include <Editor/Core.hpp>
+#include <UI/Core.hpp>
 
 #include <random>
 #include <chrono>
@@ -143,7 +143,7 @@ int main(int argc, char *argv[]) {
   Renderer::Core::init(true);
   Renderer::Core::window->setActive(true);
   initPost(Renderer::Core::windowSize);
-  Editor::Core::init(sf::Font(System::PATH+"/assets/Roboto.ttf"));
+  UI::Core::init(System::PATH+"/assets/Roboto.ttf");
 
   shaders["Unlit"] = Renderer::Shader("Unlit");
   shaders["PostProcess"] = Renderer::Shader("PostProcess");
@@ -188,7 +188,6 @@ int main(int argc, char *argv[]) {
 
     { //Update
       System::update();
-      Editor::Core::update(System::deltaTime);
 
       if(sf::Mouse::isButtonPressed(sf::Mouse::Button::Right)) { //Camera Control
         static constexpr float slowModeSpeed = 5;
@@ -238,7 +237,7 @@ int main(int argc, char *argv[]) {
       } //Shader Uniforms
 
       User::update();
-
+      UI::Core::update(System::deltaTime);
 
       UpdateMeshShowcase(System::deltaTime);
     } //Update
@@ -283,7 +282,7 @@ int main(int argc, char *argv[]) {
         } //GL Init
 
 
-        Editor::Core::draw();
+        UI::Core::draw();
 
         Renderer::Core::window->popGLStates();
       } //UI
