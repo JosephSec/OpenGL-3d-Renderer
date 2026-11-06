@@ -3,6 +3,8 @@
 #include <System.hpp>
 #include <Renderer/Core.hpp>
 
+#include <Editor/Core.hpp>
+
 #include <iostream>
 #include <sstream>
 
@@ -114,7 +116,10 @@ void User::HandleKeyPressed(const sf::Event::KeyPressed *_keyPressed) {
 void User::HandleMouseButtonPressed(const sf::Event::MouseButtonPressed *_mouseButtonPressed) {
   if(Renderer::Core::window->hasFocus() == true) Cursor::lockState = CursorLockMode::Confined;
 
-  if(_mouseButtonPressed->button == sf::Mouse::Button::Right) {
+  if(_mouseButtonPressed->button == sf::Mouse::Button::Left) {
+    Editor::Core::HandleLeftClick(User::Cursor::position);
+  }
+  else if(_mouseButtonPressed->button == sf::Mouse::Button::Right) {
     flyThroughControl = true;
     panningControl = false;
   }

@@ -10,7 +10,6 @@
 #include <Renderer/Utils/MeshCreator.hpp>
 
 #include <Editor/Core.hpp>
-#include <Editor/UI/PerformanceOverlay.hpp>
 
 #include <random>
 #include <chrono>
@@ -25,14 +24,14 @@ namespace Renderer {
   class RenderCommand {
   public:
     void draw() const noexcept {
-      if(mesh && shader) {
-        shader->use();
-        shader->setUniform("uModel", transform.getModelMatrix());
-        shader->setUniform("uInstanced", false);
+      if(mesh == nullptr || shader == nullptr) return;
 
-        mesh->use();
-        mesh->draw(drawMode);
-      }
+      shader->use();
+      shader->setUniform("uModel", transform.getModelMatrix());
+      shader->setUniform("uInstanced", false);
+
+      mesh->use();
+      mesh->draw(drawMode);
     }
 
     Mesh *mesh;
@@ -155,7 +154,7 @@ int main(int argc, char *argv[]) {
 
   skybox();
   skybox.loadFromFolder(System::PATH+"/assets/skyboxs/OvercastSunset");
-  
+
   LoadMeshShowcase();
 
 
@@ -172,12 +171,11 @@ int main(int argc, char *argv[]) {
 
       else if(const auto *keyPressed = event.getIf<sf::Event::KeyPressed>()) {
         User::HandleKeyPressed(keyPressed);
-        if(keyPressed->code == sf::Keyboard::Key::F1) Editor::UI::PerformanceOverlay::ToggleEnabled();
-        else if(keyPressed->code == sf::Keyboard::Key::F2) {
+        if(keyPressed->code == sf::Keyboard::Key::F1) {
           wireframeMode = !wireframeMode;
           glPolygonMode(GL_FRONT_AND_BACK, wireframeMode? GL_LINE : GL_FILL);
         }
-        else if(keyPressed->code == sf::Keyboard::Key::F3) doPost = !doPost;
+        else if(keyPressed->code == sf::Keyboard::Key::F2) doPost = !doPost;
         
         else if(keyPressed->code == sf::Keyboard::Key::F11) toggleBorderlessFullscreen(*Renderer::Core::window);
       }
@@ -223,8 +221,8 @@ int main(int argc, char *argv[]) {
       } //Camera Control
 
       { //Shader Uniforms
-        const glm::mat4x4 projMat = camera->getProjectionMatrix(Renderer::Core::windowSize);
-        const glm::mat4x4 viewMat = camera->getViewMatrix();
+        const glm::mat4 projMat = camera->getProjectionMatrix(Renderer::Core::windowSize);
+        const glm::mat4 viewMat = camera->getViewMatrix();
 
         shaders["Unlit"].use();
         shaders["Unlit"].setUniform("uProj", projMat);

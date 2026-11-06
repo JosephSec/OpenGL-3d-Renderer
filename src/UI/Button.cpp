@@ -1,10 +1,10 @@
-#include <Editor/UI/Button.hpp>
-using namespace Editor::UI;
+#include <UI/Button.hpp>
+using namespace UI;
 
 #include <Renderer/Core.hpp>
 
 
-void UIButton::draw() const {
+void Button::draw() const {
   sf::RectangleShape shape(m_rect.size);
   shape.setPosition(m_rect.position);
   shape.setFillColor(m_color);

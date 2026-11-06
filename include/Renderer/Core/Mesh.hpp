@@ -59,7 +59,7 @@ namespace Renderer {
 
     void setVertices(std::vector<Vertex> &&_vertices, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept;
     void setIndices(std::vector<Index> &&_indices, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept;
-    void setInstances(std::vector<glm::mat4x4> &&_instances, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept;
+    void setInstances(std::vector<glm::mat4> &&_instances, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept;
     void setInstances(std::vector<Transform> &&_instances, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSize = true) noexcept;
 
     inline void setVertices(std::vector<Vertex> &_vertices, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept {
@@ -68,7 +68,7 @@ namespace Renderer {
     inline void setIndices(std::vector<Index> &_indices, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept {
       setIndices(std::move(_indices), _usage, _saveCPUSide);
     }
-    inline void setInstances(std::vector<glm::mat4x4> &_instances, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept {
+    inline void setInstances(std::vector<glm::mat4> &_instances, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept {
       setInstances(std::move(_instances), _usage, _saveCPUSide);
     }
     inline void setInstances(std::vector<Transform> &_instances, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept {
@@ -96,7 +96,7 @@ namespace Renderer {
   private:
     std::vector<Vertex> m_vertices;
     std::vector<Index> m_indices;
-    std::vector<glm::mat4x4> m_instances;
+    std::vector<glm::mat4> m_instances;
 
 
     GLuint m_vao = 0;

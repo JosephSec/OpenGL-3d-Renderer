@@ -62,7 +62,7 @@ void Mesh::operator()() noexcept {
   glVertexArrayAttribBinding(m_vao, 2, 0);
 
 
-  glVertexArrayVertexBuffer(m_vao, INSTANCE_BINDING, m_instanceVbo.id(), 0, sizeof(glm::mat4x4));
+  glVertexArrayVertexBuffer(m_vao, INSTANCE_BINDING, m_instanceVbo.id(), 0, sizeof(glm::mat4));
   glVertexArrayBindingDivisor(m_vao, INSTANCE_BINDING, 1);
 
   for(int i = 0; i < 4; i++) {
@@ -76,7 +76,7 @@ void Mesh::use() const noexcept {
   glBindVertexArray(m_vao);
 }
 void Mesh::draw(GLenum _mode) const noexcept {
-  if(getIsInstanced() == true) glDrawElementsInstanced(_mode, m_ebo.size() / sizeof(Index), GL_INDEX_TYPE, nullptr, m_instanceVbo.size() / sizeof(glm::mat4x4));
+  if(getIsInstanced() == true) glDrawElementsInstanced(_mode, m_ebo.size() / sizeof(Index), GL_INDEX_TYPE, nullptr, m_instanceVbo.size() / sizeof(glm::mat4));
   else glDrawElements(_mode, m_ebo.size() / sizeof(Index), GL_INDEX_TYPE, nullptr);
 }
 
@@ -93,10 +93,10 @@ void Mesh::setIndices(std::vector<Index> &&_indices, GLenum _usage, bool _saveCP
   if(_saveCPUSide == true) m_indices = std::move(_indices);
   else m_indices.clear();
 }
-void Mesh::setInstances(std::vector<glm::mat4x4> &&_instances, GLenum _usage, bool _saveCPUSide) noexcept {
+void Mesh::setInstances(std::vector<glm::mat4> &&_instances, GLenum _usage, bool _saveCPUSide) noexcept {
   const bool hasInstances = _instances.empty() == false;
 
-  m_instanceVbo.upload(_instances.size() * sizeof(glm::mat4x4), _instances.data(), _usage);
+  m_instanceVbo.upload(_instances.size() * sizeof(glm::mat4), _instances.data(), _usage);
 
   for(int i = 0; i < 4; i++) {
     GLuint loc = 3 + i;
@@ -108,10 +108,10 @@ void Mesh::setInstances(std::vector<glm::mat4x4> &&_instances, GLenum _usage, bo
   else m_instances.clear();
 }
 void Mesh::setInstances(std::vector<Transform> &&_instances, GLenum _usage, bool _saveCPUSide) noexcept {
-  std::vector<glm::mat4x4> mat4x4_instances(_instances.size());
-  for(size_t i = 0; i < mat4x4_instances.size(); i++) {
-    mat4x4_instances[i] = _instances[i].getModelMatrix();
+  std::vector<glm::mat4> mat4_instances(_instances.size());
+  for(size_t i = 0; i < mat4_instances.size(); i++) {
+    mat4_instances[i] = _instances[i].getModelMatrix();
   }
   
-  setInstances(mat4x4_instances, _usage, _saveCPUSide);
+  setInstances(mat4_instances, _usage, _saveCPUSide);
 }

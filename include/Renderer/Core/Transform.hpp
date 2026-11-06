@@ -13,7 +13,7 @@ namespace Renderer {
   public:
     static glm::quat LookAtRotation(const glm::vec3 _start, const glm::vec3 _end, const glm::vec3 _up);
 
-    static glm::vec3 Apply(const glm::vec3 _vec, const glm::mat4x4 &_matrix) noexcept;
+    static glm::vec3 Apply(const glm::vec3 _vec, const glm::mat4 &_matrix) noexcept;
     static inline glm::vec3 Apply(const glm::vec3 _vec, const Transform &_transform) noexcept {
       return Apply(_vec, _transform.getModelMatrix());
     }
@@ -26,9 +26,9 @@ namespace Renderer {
       const glm::vec3 _scale = glm::vec3(1)
     );
 
-    glm::mat4x4 getModelMatrix() const noexcept;
-    glm::mat4x4 getViewMatrix() const noexcept;
-    glm::mat4x4 getProjectionMatrix(const glm::ivec2 _windowSize, float _fov, float _near, float _far) const noexcept;
+    glm::mat4 getModelMatrix() const noexcept;
+    glm::mat4 getViewMatrix() const noexcept;
+    glm::mat4 getProjectionMatrix(const glm::ivec2 _windowSize, float _fov, float _near, float _far) const noexcept;
 
     inline glm::quat lookAtRotation(const glm::vec3 _target, const glm::vec3 _up) const noexcept {
       return LookAtRotation(position, _target, _up);

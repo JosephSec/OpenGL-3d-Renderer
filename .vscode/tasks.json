@@ -18,7 +18,8 @@
         "${workspaceFolder}/src/Renderer/Utils/*.cpp",
         
         "${workspaceFolder}/src/Editor/*.cpp",
-        "${workspaceFolder}/src/Editor/UI/*.cpp",
+
+        "${workspaceFolder}/src/UI/*.cpp",
         
         "-lsfml-graphics", "-lsfml-window", "-lsfml-system",
         "-lglew32", "-lopengl32",
@@ -41,7 +42,8 @@
         "${workspaceFolder}/bin/render3d.dll",
         
         "${workspaceFolder}/src/Editor/*.cpp",
-        "${workspaceFolder}/src/Editor/UI/*.cpp",
+
+        "${workspaceFolder}/src/UI/*.cpp",
         
         "-lsfml-graphics", "-lsfml-window", "-lsfml-system",
         "-lglew32", "-lopengl32",
@@ -65,7 +67,8 @@
         "${workspaceFolder}/bin/render3d.dll",
         
         "${workspaceFolder}/src/Editor/*.cpp",
-        "${workspaceFolder}/src/Editor/UI/*.cpp",
+
+        "${workspaceFolder}/src/UI/*.cpp",
         
         "-lsfml-graphics", "-lsfml-window", "-lsfml-system",
         "-lglew32", "-lopengl32",
@@ -113,7 +116,8 @@
         "${workspaceFolder}/src/Renderer/Utils/*.cpp",
         
         "${workspaceFolder}/src/Editor/*.cpp",
-        "${workspaceFolder}/src/Editor/UI/*.cpp",
+        
+        "${workspaceFolder}/src/UI/*.cpp",
         
         "-lsfml-graphics-s", "-lsfml-window-s", "-lsfml-system-s",
         "-lglew32", "-lopengl32", "-lfreetype", "-lwinmm", "-lgdi32",

@@ -30,7 +30,7 @@ static void SetColor(const glm::vec4 _color) {
 
 
 static void LoadMeshShowcase() {
-  ReserveScene(8);
+  ReserveScene(9);
 
   //Ground
   AddObject(MeshCreator::Quad(), Transform({0,-1,0}, glm::quat(), {20,1,20}), "Unlit", GL_TRIANGLES);
@@ -40,16 +40,19 @@ static void LoadMeshShowcase() {
   //3D
   AddObject(MeshCreator::Cube(), Transform({-1.5f,0,0}), "Unlit", GL_TRIANGLES);
   SetColor({1,0,0,1});
+  
+  AddObject(MeshCreator::Cylinder(), Transform({-1.5f,0,-1.5f}), "Unlit", GL_TRIANGLES);
+  SetColor({0,1,0,1});
   //3D
   
   //2D
-  AddObject(MeshCreator::Triangle(), Transform({0,0,0}), "Unlit", GL_TRIANGLES);
+  AddObject(MeshCreator::Quad(), Transform({0,0,0}), "Unlit", GL_TRIANGLES);
   SetColor({1,0,0,1});
   
-  AddObject(MeshCreator::Quad(), Transform({0,0,-1.5f}), "Unlit", GL_TRIANGLES);
+  AddObject(MeshCreator::Circle(), Transform({0,0,-1.5f}), "Unlit", GL_TRIANGLES);
   SetColor({0,1,0,1});
   
-  AddObject(MeshCreator::Circle(), Transform({0,0,-3}), "Unlit", GL_TRIANGLES);
+  AddObject(MeshCreator::Triangle(), Transform({0,0,-3}), "Unlit", GL_TRIANGLES);
   SetColor({0,0,1,1});
   //2D
   

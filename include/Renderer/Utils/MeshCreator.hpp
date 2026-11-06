@@ -29,12 +29,13 @@ namespace Renderer {
 
     //3D
     static Mesh Cube(CreateParams _params = {});
+    static Mesh Cylinder(float _radius = .5f, float _height = 1.0f, size_t _faces = 12ULL, CreateParams _params = {});
     //3D
 
     //2D
-    static Mesh Triangle(CreateParams _params = {});
     static Mesh Quad(CreateParams _params = {});
     static Mesh Circle(float _radius = .5f, size_t _faces = 12ULL, CreateParams _params = {});
+    static Mesh Triangle(CreateParams _params = {});
     //2D
 
     //Gizmos

@@ -41,6 +41,59 @@ Mesh MeshCreator::Cube(CreateParams _params) {
 
   return cube;
 }
+Mesh MeshCreator::Cylinder(float _radius, float _height, size_t _faces, CreateParams _params) {
+  Mesh cylinder;
+  cylinder();
+
+  if(_faces == 0) return cylinder;
+
+  size_t perimVertices = _faces + 1;
+
+  { //vertices
+    std::vector<Mesh::Vertex> vertices;
+    vertices.reserve(2 * perimVertices + 2);  // +2 for cap centers
+
+    const float phiDif = glm::two_pi<float>() / static_cast<float>(perimVertices);
+    for(size_t i = 0; i < perimVertices; i++) {
+      float angle = phiDif * i;
+      vertices.push_back(Mesh::Vertex{{glm::cos(angle) * _radius, -_height/2.0f, glm::sin(angle) * _radius}, {1,1,1,1}});
+      vertices.push_back(Mesh::Vertex{{glm::cos(angle) * _radius,  _height/2.0f, glm::sin(angle) * _radius}, {1,1,1,1}});
+    }
+    // cap centers
+    vertices.push_back(Mesh::Vertex{{0.0f, -_height/2.0f, 0.0f}, {1,1,1,1}});  // index: 2*perimVertices
+    vertices.push_back(Mesh::Vertex{{0.0f,  _height/2.0f, 0.0f}, {1,1,1,1}});  // index: 2*perimVertices + 1
+
+    cylinder.setVertices(vertices, _params.usage, _params.saveCPUSide);
+  } //vertices
+  { //indices
+    std::vector<Mesh::Index> indices;
+    indices.reserve(12 * perimVertices);  // 6 sides + 3 bottom + 3 top per face
+
+    const Mesh::Index bottomCenter = 2 * perimVertices;
+    const Mesh::Index topCenter    = 2 * perimVertices + 1;
+
+    for(size_t i = 0; i < perimVertices; i++) {
+      Mesh::Index curBottom  = 2*i;
+      Mesh::Index curTop     = 2*i + 1;
+      Mesh::Index nextBottom = (2*(i+1)) % (2*perimVertices);
+      Mesh::Index nextTop    = nextBottom + 1;
+
+      // sides (flipped)
+      indices.insert(indices.end(), {curBottom, nextBottom, curTop});
+      indices.insert(indices.end(), {curTop,    nextBottom, nextTop});
+
+      // bottom cap (CCW from below)
+      indices.insert(indices.end(), {bottomCenter, nextBottom, curBottom});
+
+      // top cap (CCW from above)
+      indices.insert(indices.end(), {topCenter, curTop, nextTop});
+    }
+
+    cylinder.setIndices(indices, _params.usage, _params.saveCPUSide);
+  } //indices
+
+  return cylinder;
+}
 //3D
 
 //2D
@@ -181,36 +234,23 @@ Mesh MeshCreator::WireSphere(float _radius, size_t _edges, CreateParams _params)
     std::vector<Mesh::Vertex> vertices;
     vertices.reserve(wireCircleVertices.size() * 3);
 
+    static const glm::quat rotations[3] = {
+      glm::quat(),
+      glm::angleAxis(glm::radians(90.0f), glm::vec3{1,0,0}),
+      glm::angleAxis(glm::radians(90.0f), glm::vec3{0,0,1}),
+    };
+
     for(size_t i = 0; i < 3; i++) {
       vertices.insert(vertices.end(), wireCircleVertices.begin(), wireCircleVertices.end());
 
-      glm::mat4x4 matrix;
-      glm::vec4 color;
-      switch(i) {
-        case 0: {
-          matrix = Transform().getModelMatrix();
-          color = {1,0,0,1};
-          break;
-        }
-        case 1: {
-          matrix = Transform({}, glm::angleAxis(glm::radians(90.0f), glm::vec3{1,0,0})).getModelMatrix();
-          color = {0,1,0,1};
-          break;
-        }
-        case 2: {
-          matrix = Transform({}, glm::angleAxis(glm::radians(90.0f), glm::vec3{0,0,1})).getModelMatrix();
-          color = {0,0,1,1};
-          break;
-        }
-      }
+      if(i == 0) continue;
 
+      const glm::mat4 matrix = Transform(glm::vec3(0), rotations[i], glm::vec3(1)).getModelMatrix();
       for(size_t j = 0; j < perimVertices; j++) {
-        Mesh::Vertex &vertex = vertices[perimVertices + j];
+        Mesh::Vertex &vertex = vertices[perimVertices * i + j];
         
         glm::vec3 &pos = vertex.position;
         pos = Transform::Apply(pos, matrix);
-  
-        vertex.color = {0,1,0,1};
       }
     }
     
@@ -224,7 +264,7 @@ Mesh MeshCreator::WireSphere(float _radius, size_t _edges, CreateParams _params)
     for(size_t i = 0; i < 3; i++) {
       indices.insert(indices.end(), wireCircleIndices.begin(), wireCircleIndices.end());
 
-      for(size_t j = 0; j <= _edges; j++) {
+      for(size_t j = 0; j < wireCircleIndices.size(); j++) {
         Mesh::Index &index = indices[wireCircleIndices.size() * i + j];
         index = perimVertices * i + index;
       }

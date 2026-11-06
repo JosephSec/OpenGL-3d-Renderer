@@ -1,5 +1,5 @@
-#include <Editor/UI/Graph.hpp>
-using namespace Editor::UI;
+#include <UI/Graph.hpp>
+using namespace UI;
 
 #include <Renderer/Core.hpp>
 

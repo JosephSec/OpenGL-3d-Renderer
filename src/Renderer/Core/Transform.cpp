@@ -13,7 +13,7 @@ glm::quat Transform::LookAtRotation(const glm::vec3 _start, const glm::vec3 _end
   return glm::quatLookAt(glm::normalize(direction), _up);
 }
 
-glm::vec3 Transform::Apply(const glm::vec3 _vec, const glm::mat4x4 &_matrix) noexcept {
+glm::vec3 Transform::Apply(const glm::vec3 _vec, const glm::mat4 &_matrix) noexcept {
   return glm::vec3(_matrix * glm::vec4(_vec, 1.0f));
 }
 
@@ -25,18 +25,18 @@ Transform::Transform(
   const glm::vec3 _scale
 ) : position(_pos), rotation(_rotation), scale(_scale) {}
 
-glm::mat4x4 Transform::getModelMatrix() const noexcept {
+glm::mat4 Transform::getModelMatrix() const noexcept {
   return
-    glm::translate(glm::mat4x4(1), position) *
+    glm::translate(glm::mat4(1), position) *
     glm::mat4_cast(rotation) *
-    glm::scale(glm::mat4x4(1), scale);
+    glm::scale(glm::mat4(1), scale);
 }
-glm::mat4x4 Transform::getViewMatrix() const noexcept {
-  const glm::mat4x4 rotationMatrix = glm::mat4_cast(glm::conjugate(rotation));
-  const glm::mat4x4 translationMatrix = glm::translate(glm::mat4x4(1), -position);
+glm::mat4 Transform::getViewMatrix() const noexcept {
+  const glm::mat4 rotationMatrix = glm::mat4_cast(glm::conjugate(rotation));
+  const glm::mat4 translationMatrix = glm::translate(glm::mat4(1), -position);
   return rotationMatrix * translationMatrix;
 }
-glm::mat4x4 Transform::getProjectionMatrix(const glm::ivec2 _windowSize, float _fov, float _near, float _far) const noexcept {
+glm::mat4 Transform::getProjectionMatrix(const glm::ivec2 _windowSize, float _fov, float _near, float _far) const noexcept {
   const float aspectRatio = static_cast<float>(_windowSize.x) / static_cast<float>(_windowSize.y);
   return glm::perspective(glm::radians(_fov), aspectRatio, _near, _far);
 }
