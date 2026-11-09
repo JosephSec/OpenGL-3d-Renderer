@@ -2,6 +2,7 @@
 
 #include <System.hpp>
 #include <Renderer/Core.hpp>
+#include <UI/Core.hpp>
 
 #include <iostream>
 #include <sstream>
@@ -115,7 +116,7 @@ void User::HandleMouseButtonPressed(const sf::Event::MouseButtonPressed *_mouseB
   if(Renderer::Core::window->hasFocus() == true) Cursor::lockState = CursorLockMode::Confined;
 
   if(_mouseButtonPressed->button == sf::Mouse::Button::Left) {
-    // Editor::Core::HandleLeftClick(User::Cursor::position);
+    UI::Core::HandleLMBPress(sf::Vector2i{Cursor::position.x, Cursor::position.y});
   }
   else if(_mouseButtonPressed->button == sf::Mouse::Button::Right) {
     flyThroughControl = true;
@@ -127,7 +128,10 @@ void User::HandleMouseButtonPressed(const sf::Event::MouseButtonPressed *_mouseB
   }
 }
 void User::HandleMouseButtonReleased(const sf::Event::MouseButtonReleased *_mouseButtonReleased) {
-  if(_mouseButtonReleased->button == sf::Mouse::Button::Right) {
+  if(_mouseButtonReleased->button == sf::Mouse::Button::Left) {
+    UI::Core::HandleLMBRelease(sf::Vector2i{Cursor::position.x, Cursor::position.y});
+  }
+  else if(_mouseButtonReleased->button == sf::Mouse::Button::Right) {
     flyThroughControl = false;
   }
   else if(_mouseButtonReleased->button == sf::Mouse::Button::Middle) {

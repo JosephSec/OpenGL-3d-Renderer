@@ -1,7 +1,7 @@
 {
   "version": "0.2.0",
   "configurations": [
-    {
+    {  //Build (CPP)
       "name": "Build (CPP)",
       "type": "cppdbg",
       "request": "launch",
@@ -9,9 +9,9 @@
       "program": "${workspaceFolder}/build/program.exe",
       "externalConsole": true,
       "preLaunchTask": "Compile Exe (CPP)",
-    },
-    {
-      "name": "Build (DLL)",
+    }, //Build (CPP)
+    {  //Build (Full Recompile)
+      "name": "Build (Full Recompile)",
       "type": "cppdbg",
       "request": "launch",
       "cwd": "${workspaceFolder}",
@@ -24,8 +24,8 @@
           "value": "${workspaceFolder}/bin;${env:PATH}"
         }
       ]
-    },
-    {
+    }, //Build (Full Recompile)
+    {  //Build (DLL-Skip)
       "name": "Build (DLL-Skip)",
       "type": "cppdbg",
       "request": "launch",
@@ -40,8 +40,8 @@
         }
       ],
       "MIMode": "gdb"
-    },
-    {
+    }, //Build (DLL-Skip)
+    {  //Build (Static)
       "name": "Build (Static)",
       "type": "cppdbg",
       "request": "launch",
@@ -49,6 +49,6 @@
       "program": "${workspaceFolder}/build/program.exe",
       "externalConsole": true,
       "preLaunchTask": "Compile Exe (Static)",
-    },
+    }, //Build (Static)
   ]
 }

@@ -2,7 +2,8 @@
 
 #include <SFML/System/Vector2.hpp>
 #include <SFML/Graphics/Rect.hpp>
-#include <SFML/Graphics/Color.hpp>
+
+#include <UI/API.hpp>
 
 
 namespace UI {
@@ -31,12 +32,9 @@ namespace UI {
   };
 
 
-  class RectTransform {
+  class UI_API RectTransform {
   public:
-    RectTransform(
-      AnchorPosition _anchorPosition = AnchorPosition::Center,
-      AnchorScale    _anchorScale    = AnchorScale::None
-    );
+    RectTransform(const sf::Vector2f _position = {}, const sf::Vector2f _scale = {});
 
     void setParent(RectTransform *_parent) noexcept;
     RectTransform *getParent() noexcept;
@@ -70,20 +68,5 @@ namespace UI {
     AnchorScale    m_anchorScale    = AnchorScale::None;
 
     sf::FloatRect m_rect = sf::FloatRect{{0,0}, {100,50}};
-  };
-
-  class Button : public RectTransform {
-  public:
-    Button(
-      const sf::Color _color  = sf::Color{50,50,50,255},
-      AnchorPosition  _anchorPosition = AnchorPosition::Center,
-      AnchorScale     _anchorScale    = AnchorScale::None
-    ) : RectTransform(_anchorPosition, _anchorScale), m_color(_color) {}
-
-    void draw() const;
-
-
-  private:
-    sf::Color m_color = sf::Color{50,50,50,255};
   };
 }

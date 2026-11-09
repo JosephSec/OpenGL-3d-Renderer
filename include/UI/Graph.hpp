@@ -3,15 +3,15 @@
 #include <SFML/Graphics/Rect.hpp>
 #include <SFML/Graphics/Color.hpp>
 
+#include <UI/API.hpp>
+
 
 namespace UI {
-  class LineGraph {
+  class UI_API LineGraph {
   public:
     LineGraph(int _size, float _min = 0, float _max = 1);
     ~LineGraph();
 
-
-    void log() const noexcept;
 
     void update(float _x, float _dt);
     void draw(const sf::FloatRect &_rect, const sf::Color _color) const;

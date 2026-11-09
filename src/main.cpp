@@ -10,6 +10,8 @@
 #include <Renderer/Utils/MeshCreator.hpp>
 
 #include <UI/Core.hpp>
+#include <UI/Elements/Square.hpp>
+#include <UI/Elements/Button.hpp>
 
 #include <random>
 #include <chrono>
@@ -135,27 +137,55 @@ static void endPost(Renderer::Shader *_shader, Renderer::Camera *_camera, float 
 
 
 static Renderer::Skybox skybox;
+static Renderer::Camera *camera = nullptr;
 
 static bool wireframeMode = false;
 static bool doPost = false;
-int main(int argc, char *argv[]) {
-  System::init();
+static void init_renderer() {
   Renderer::Core::init(true);
   Renderer::Core::window->setActive(true);
   initPost(Renderer::Core::windowSize);
-  UI::Core::init(System::PATH+"/assets/Roboto.ttf");
+  UI::Core::init(Renderer::Core::window, System::PATH+"/assets/Roboto.ttf");
 
   shaders["Unlit"] = Renderer::Shader("Unlit");
   shaders["PostProcess"] = Renderer::Shader("PostProcess");
   shaders["Skybox"] = Renderer::Shader("Skybox");
 
-  Renderer::Camera *camera = new Renderer::Camera();
+  camera = new Renderer::Camera();
   camera->farPlane = 1000;
 
   skybox();
   skybox.loadFromFolder(System::PATH+"/assets/skyboxs/OvercastSunset");
 
   LoadMeshShowcase();
+}
+static void init_ui() {
+  UI::Square *windowSquare = new UI::Square({25,25}, {200,300}, {50,50,50,255});
+  windowSquare->setParent(&UI::Core::baseRectTransform);
+  windowSquare->setAnchorPosition(UI::AnchorPosition::TopRight);
+
+  UI::Button *titleBarButton = new UI::Button({0,5}, {190,30}, {100,100,100,255});
+  titleBarButton->setParent(windowSquare);
+  titleBarButton->setAnchorPosition(UI::AnchorPosition::TopMiddle);
+  titleBarButton->setPressEvent([](UI::Button *b) -> bool {
+    std::cout << "Title Bar Pressed\n";
+    return true;
+  });
+  titleBarButton->setReleaseEvent([](UI::Button *b) -> bool {
+    std::cout << "Title Bar Released\n";
+    return true;
+  });
+
+
+  UI::Core::elements.push_back(windowSquare);
+  UI::Core::elements.push_back(titleBarButton);
+
+  UI::Core::buttons.push_back(titleBarButton);
+}
+int main(int argc, char *argv[]) {
+  System::init();
+  init_renderer();
+  init_ui();
 
 
   while(Renderer::Core::window->isOpen()) {

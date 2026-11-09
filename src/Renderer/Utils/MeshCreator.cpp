@@ -151,7 +151,12 @@ Mesh MeshCreator::Circle(float _radius, size_t _faces, CreateParams _params) {
     indices.reserve(3 * _faces);
 
     for(size_t i = 0; i <= _faces; i++) {
-      indices.insert(indices.end(), {0, i + 1, ((i + 1) % perimVertices) + 1});
+      indices.insert(indices.end(),
+      {
+        static_cast<Mesh::Index>(0),
+        static_cast<Mesh::Index>(i + 1),
+        static_cast<Mesh::Index>(((i + 1) % perimVertices) + 1)
+      });
     }
 
     circle.setIndices(indices, _params.usage, _params.saveCPUSide);
@@ -211,7 +216,11 @@ Mesh MeshCreator::WireCircle(float _radius, size_t _edges, CreateParams _params)
     indices.reserve(2 * _edges);
 
     for(size_t i = 0; i <= _edges; i++) {
-      indices.insert(indices.end(), {i, (i + 1) % perimVertices});
+      indices.insert(indices.end(), 
+      {
+        static_cast<Mesh::Index>(i),
+        static_cast<Mesh::Index>(((i + 1) % perimVertices))
+      });
     }
 
     wireSphere.setIndices(indices, _params.usage, _params.saveCPUSide);

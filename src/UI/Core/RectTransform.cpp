@@ -6,9 +6,9 @@ using namespace UI;
 
 
 RectTransform::RectTransform(
-  AnchorPosition _anchorPosition,
-  AnchorScale    _anchorScale
-) : m_anchorPosition(_anchorPosition), m_anchorScale(_anchorScale) {}
+  const sf::Vector2f _pos,
+  const sf::Vector2f _siz
+) : m_rect(_pos, _siz) {}
 
 void RectTransform::setParent(RectTransform *_parent) noexcept {
   m_parent = _parent;
@@ -140,15 +140,4 @@ AnchorPosition RectTransform::getAnchorPosition() const noexcept {
 }
 AnchorScale RectTransform::getAnchorScale() const noexcept {
   return m_anchorScale;
-}
-
-
-
-void Button::draw() const {
-  const sf::FloatRect globalRect = getGlobalRect();
-
-  sf::RectangleShape shape(globalRect.size);
-  shape.setPosition(globalRect.position);
-  shape.setFillColor(m_color);
-  Renderer::Core::window->draw(shape);
 }

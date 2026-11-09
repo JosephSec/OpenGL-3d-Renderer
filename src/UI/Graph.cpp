@@ -1,10 +1,9 @@
 #include <UI/Graph.hpp>
 using namespace UI;
 
-#include <Renderer/Core.hpp>
+#include <UI/Core.hpp>
 
-#include <iostream>
-#include <memory>
+#include <SFML/Graphics/VertexArray.hpp>
 
 
 LineGraph::LineGraph(int _size, float _min, float _max) : m_size(_size), min(_min), max(_max) {
@@ -16,14 +15,6 @@ LineGraph::~LineGraph() {
 }
 
 
-void LineGraph::log() const noexcept {
-  std::stringstream ss;
-
-  for(int i = 0; i < m_size; i++) ss << "[" << i << "]: " << m_data[i] << '\n';
-
-  std::cout << ss.str();
-}
-
 void LineGraph::update(float _x, float _dt) {
   m_plotTimeRemaining -= _dt;
   if(m_plotTimeRemaining <= 0) {
@@ -32,13 +23,11 @@ void LineGraph::update(float _x, float _dt) {
   }
 }
 void LineGraph::draw(const sf::FloatRect &_rect, const sf::Color _color) const {
-  const glm::ivec2 &winSize = Renderer::Core::windowSize;
-
   sf::VertexArray line(sf::PrimitiveType::LineStrip, m_size);
   for(int i = 0; i < m_size; i++) {
     line[i] = sf::Vertex{getPlotPosition(_rect, i), _color};
   }
-  Renderer::Core::window->draw(line);
+  Core::window->draw(line);
 }
 
 void LineGraph::resize(int _size) {

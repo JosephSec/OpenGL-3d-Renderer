@@ -1,7 +1,7 @@
 {
   "version": "2.0.0",
   "tasks": [
-    {
+    {  //Compile EXE (No DLLs)
       "label": "Compile Exe (CPP)",
       "type": "shell",
       "command": "g++",
@@ -19,18 +19,20 @@
         
         "${workspaceFolder}/src/UI/*.cpp",
         "${workspaceFolder}/src/UI/Core/*.cpp",
+        "${workspaceFolder}/src/UI/Elements/*.cpp",
         
         "-lsfml-graphics", "-lsfml-window", "-lsfml-system",
         "-lglew32", "-lopengl32",
         "-ldxgi"
       ]
-    },
-    {
+    }, //Compile EXE (No DLLs)
+    {  //Compile EXE (Full recompile)
       "label": "Compile Exe (DLL)",
       "type": "shell",
       "command": "g++",
       "args": [
         "-DRENDER3D_DLL",
+        "-DUI_DLL",
 
         "-I${workspaceFolder}/include",
         "${workspaceFolder}/src/*.cpp",
@@ -39,22 +41,21 @@
         "-o", "${workspaceFolder}/build/program.exe",
 
         "${workspaceFolder}/bin/render3d.dll",
-        
-        "${workspaceFolder}/src/UI/*.cpp",
-        "${workspaceFolder}/src/UI/Core/*.cpp",
+        "${workspaceFolder}/bin/ui.dll",
         
         "-lsfml-graphics", "-lsfml-window", "-lsfml-system",
         "-lglew32", "-lopengl32",
         "-ldxgi"
       ],
-      "dependsOn": ["Compile DLL"]
-    },
-    {
+      "dependsOn": ["Compile Renderer DLL", "Compile UI DLL"]
+    }, //Compile EXE (Full recompile)
+    {  //Compile EXE (DLL-Skip)
       "label": "Compile Exe (DLL-Skip)",
       "type": "shell",
       "command": "g++",
       "args": [
         "-DRENDER3D_DLL",
+        "-DUI_DLL",
 
         "-I${workspaceFolder}/include",
         "${workspaceFolder}/src/*.cpp",
@@ -63,16 +64,14 @@
         "-o", "${workspaceFolder}/build/program.exe",
         
         "${workspaceFolder}/bin/render3d.dll",
-        
-        "${workspaceFolder}/src/UI/*.cpp",
-        "${workspaceFolder}/src/UI/Core/*.cpp",
+        "${workspaceFolder}/bin/ui.dll",
         
         "-lsfml-graphics", "-lsfml-window", "-lsfml-system",
         "-lglew32", "-lopengl32",
       ],
-    },
-    {
-      "label": "Compile DLL",
+    }, //Compile EXE (DLL-Skip)
+    {  //Renderer DLL
+      "label": "Compile Renderer DLL",
       "type": "shell",
       "command": "g++",
       "args": [
@@ -92,8 +91,27 @@
         "-lglew32", "-lopengl32",
         "-ldxgi"
       ],
-    },
-    {
+    }, //Renderer DLL
+    {  //UI DLL
+      "label": "Compile UI DLL",
+      "type": "shell",
+      "command": "g++",
+      "args": [
+        "-UI_DLL_BUILD",
+
+        "-I${workspaceFolder}/include",
+        
+        "-O3", "-std=c++23",
+        "-shared", "-o", "${workspaceFolder}/bin/ui.dll",
+
+        "${workspaceFolder}/src/UI/*.cpp",
+        "${workspaceFolder}/src/UI/Core/*.cpp",
+        "${workspaceFolder}/src/UI/Elements/*.cpp",
+        
+        "-lsfml-graphics", "-lsfml-window", "-lsfml-system",
+      ],
+    }, //UI DLL
+    {  //Static EXE
       "label": "Compile Exe (Static)",
       "type": "shell",
       "command": "g++",
@@ -114,12 +132,13 @@
         
         "${workspaceFolder}/src/UI/*.cpp",
         "${workspaceFolder}/src/UI/Core/*.cpp",
+        "${workspaceFolder}/src/UI/Elements/*.cpp",
         
         "-lsfml-graphics-s", "-lsfml-window-s", "-lsfml-system-s",
         "-lglew32", "-lopengl32", "-lfreetype", "-lwinmm", "-lgdi32",
         "-ldxgi"
       ]
-    },
+    }, //Static EXE
     {
       "label": "Import Tool",
       "type": "shell",

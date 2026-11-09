@@ -1,65 +1,62 @@
 #include <UI/Core.hpp>
 using namespace UI;
 
-#include <Renderer/Core.hpp>
+#include <UI/Elements/Square.hpp>
 
-#include <glm/trigonometric.hpp>
 #include <iostream>
 
+
+sf::RenderWindow *Core::window = nullptr;
+sf::Vector2u Core::windowSize = {};
 
 sf::Font Core::font;
 
 RectTransform Core::baseRectTransform;
+std::vector<Element*> Core::elements;
+
+std::vector<Button*> Core::buttons;
+Button *Core::pressedButton = nullptr;
 
 
-void Core::init(const std::filesystem::path &_path) {
-  if(font.openFromFile(_path) == false) {
-    std::cout << "[UI ERROR]: font filed was not found or could not be opened (" << _path.string() << ")\n";
+void Core::init(sf::RenderWindow *_window, const std::filesystem::path &_fontFile) {
+  if(_window == nullptr) {
+    std::cout << "[UI ERROR]: window pointer is null\n";
+    return;
+  }
+
+  window = _window;
+  windowSize = window->getSize();
+
+  if(font.openFromFile(_fontFile) == false) {
+    std::cout << "[UI ERROR]: font filed was not found or could not be opened (" << _fontFile.string() << ")\n";
     return;
   }
 }
 
-static float t = 0;
 void Core::update(float _dt) {
-  t += _dt;
+  windowSize = window->getSize();
 
-  baseRectTransform.setSize(sf::Vector2f{
-    static_cast<float>(Renderer::Core::windowSize.x),
-    static_cast<float>(Renderer::Core::windowSize.y)
-  });
+  baseRectTransform.setSize(sf::Vector2f{windowSize});
+
+  for(Element *element : elements) element->update(_dt);
 }
 
 void Core::draw() {
-  sf::RectangleShape baseShape(baseRectTransform.getGlobalSize());
-  baseShape.setPosition(baseRectTransform.getGlobalPosition());
-  baseShape.setFillColor(sf::Color{255,0,0,20});
-  Renderer::Core::window->draw(baseShape);
+  for(Element *element : elements) element->draw();
+}
 
-  RectTransform window(AnchorPosition::TopRight, AnchorScale::None);
-  window.setParent(&baseRectTransform);
-  window.setSize(sf::Vector2f{200,300});
-  window.setPosition(sf::Vector2f{50,50});
-
-  sf::RectangleShape windowShape(window.getGlobalSize());
-  windowShape.setPosition(window.getGlobalPosition());
-  windowShape.setFillColor(sf::Color{50,50,50,255});
-  Renderer::Core::window->draw(windowShape);
-
-  Button button(sf::Color{100,100,100,255}, AnchorPosition::TopMiddle, AnchorScale::None);
-  button.setParent(&window);
-  button.setPosition(sf::Vector2f{0,15});
-  button.draw();
-
-
-
-  // Button button(sf::Color{50,50,50,255}, AnchorPosition::TopLeft, AnchorScale::None);
-  // button.setParent(&baseRectTransform);
-
-  // const float animT = (glm::sin(t) + 1) / 2.0f;
-  // button.setPosition(sf::Vector2f{animT, animT} * 50.0f);
-
-  // for(int i = 0; i < static_cast<int>(AnchorPosition::TypeCount); i++) {
-  //   button.setAnchorPosition(static_cast<AnchorPosition>(i));
-  //   button.draw();
-  // }
+void Core::HandleLMBPress(const sf::Vector2i _mousePos) {
+  for(int i = static_cast<int>(buttons.size()) - 1; i >= 0; --i) {
+    Button *button = buttons[i];
+    if(button->tryPress(_mousePos) == true) {
+      pressedButton = button;
+      break;
+    }
+  }
+}
+void Core::HandleLMBRelease(const sf::Vector2i _mousePos) {
+  if(pressedButton != nullptr) {
+    pressedButton->tryRelease(_mousePos);
+    pressedButton = nullptr;
+  }
 }
