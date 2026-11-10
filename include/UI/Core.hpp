@@ -34,6 +34,9 @@ namespace UI {
 
     static void draw();
 
+    static void end();
+
+
     static void HandleLMBPress(const sf::Vector2i _mousePos);
     static void HandleLMBRelease(const sf::Vector2i _mousePos);
   };

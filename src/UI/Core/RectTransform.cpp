@@ -48,10 +48,10 @@ sf::Vector2f  RectTransform::getGlobalPosition() const noexcept {
     const sf::Vector2f parentGlobalSize = m_parent->getGlobalSize();
 
     switch(m_anchorPosition) {
-      case AnchorPosition::TopLeft: {
+      case Allignment::TopLeft: {
         return parentGlobalPosition + m_rect.position;
       }
-      case AnchorPosition::TopMiddle: {
+      case Allignment::TopMiddle: {
         const sf::Vector2f globalSize = getGlobalSize();
 
         return
@@ -59,7 +59,7 @@ sf::Vector2f  RectTransform::getGlobalPosition() const noexcept {
           sf::Vector2f{(parentGlobalSize.x - globalSize.x) / 2.0f, 0} +
           m_rect.position;
       }
-      case AnchorPosition::TopRight: {
+      case Allignment::TopRight: {
         const sf::Vector2f globalSize = getGlobalSize();
 
         return
@@ -68,7 +68,7 @@ sf::Vector2f  RectTransform::getGlobalPosition() const noexcept {
           sf::Vector2f{-m_rect.position.x, m_rect.position.y};
       }
     
-      case AnchorPosition::MiddleLeft: {
+      case Allignment::MiddleLeft: {
         const sf::Vector2f globalSize = getGlobalSize();
 
         return
@@ -76,7 +76,7 @@ sf::Vector2f  RectTransform::getGlobalPosition() const noexcept {
           sf::Vector2f{0, (parentGlobalSize.y - globalSize.y) / 2.0f} +
           m_rect.position;
       }
-      case AnchorPosition::Center: {
+      case Allignment::Center: {
         const sf::Vector2f globalSize = getGlobalSize();
 
         return
@@ -84,7 +84,7 @@ sf::Vector2f  RectTransform::getGlobalPosition() const noexcept {
           (parentGlobalSize - globalSize) / 2.0f +
           m_rect.position;
       }
-      case AnchorPosition::MiddleRight: {
+      case Allignment::MiddleRight: {
         const sf::Vector2f globalSize = getGlobalSize();
 
         return
@@ -93,7 +93,7 @@ sf::Vector2f  RectTransform::getGlobalPosition() const noexcept {
           sf::Vector2f{-m_rect.position.x, m_rect.position.y};
       }
     
-      case AnchorPosition::BottomLeft: {
+      case Allignment::BottomLeft: {
         const sf::Vector2f globalSize = getGlobalSize();
 
         return
@@ -101,7 +101,7 @@ sf::Vector2f  RectTransform::getGlobalPosition() const noexcept {
           sf::Vector2f{0, parentGlobalSize.y - globalSize.y} +
           sf::Vector2f{m_rect.position.x, -m_rect.position.y};
       }
-      case AnchorPosition::BottomMiddle: {
+      case Allignment::BottomMiddle: {
         const sf::Vector2f globalSize = getGlobalSize();
 
         return
@@ -109,7 +109,7 @@ sf::Vector2f  RectTransform::getGlobalPosition() const noexcept {
           sf::Vector2f{(parentGlobalSize.x - globalSize.x) / 2.0f, parentGlobalSize.y - globalSize.y} +
           sf::Vector2f{m_rect.position.x, -m_rect.position.y};
       }
-      case AnchorPosition::BottomRight: {
+      case Allignment::BottomRight: {
         const sf::Vector2f globalSize = getGlobalSize();
 
         return
@@ -128,16 +128,16 @@ sf::Vector2f  RectTransform::getGlobalSize() const noexcept {
 }
 
 
-void RectTransform::setAnchorPosition(AnchorPosition _anchorPosition) noexcept {
+void RectTransform::setAnchorPosition(Allignment _anchorPosition) noexcept {
   m_anchorPosition = _anchorPosition;
 }
-void RectTransform::setAnchorScale(AnchorScale _anchorScale) noexcept {
-  m_anchorScale = _anchorScale;
+void RectTransform::setSizeMode(SizeMode _sizeMode) noexcept {
+  m_sizeMode = _sizeMode;
 }
 
-AnchorPosition RectTransform::getAnchorPosition() const noexcept {
+Allignment RectTransform::getAnchorPosition() const noexcept {
   return m_anchorPosition;
 }
-AnchorScale RectTransform::getAnchorScale() const noexcept {
-  return m_anchorScale;
+RectTransform::SizeMode RectTransform::getSizeMode() const noexcept {
+  return m_sizeMode;
 }

@@ -4,7 +4,6 @@
 
 #include <UI/API.hpp>
 
-#include <UI/Core/RectTransform.hpp>
 #include <UI/Core/Element.hpp>
 
 

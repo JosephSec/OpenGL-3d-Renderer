@@ -18,8 +18,6 @@ void User::Cursor::init() {
   const sf::Vector2i curMousePos = sf::Mouse::getPosition(*Renderer::Core::window);
   position = glm::ivec2(curMousePos.x, curMousePos.y);
   delta = glm::ivec2(0,0);
-
-  lockState = CursorLockMode::Confined;
 }
 void User::Cursor::update() {
   const sf::Vector2i curMousePos = sf::Mouse::getPosition(*Renderer::Core::window);
@@ -113,8 +111,6 @@ void User::HandleKeyPressed(const sf::Event::KeyPressed *_keyPressed) {
   // else if(_keyPressed->code == sf::Keyboard::Key::X) 
 }
 void User::HandleMouseButtonPressed(const sf::Event::MouseButtonPressed *_mouseButtonPressed) {
-  if(Renderer::Core::window->hasFocus() == true) Cursor::lockState = CursorLockMode::Confined;
-
   if(_mouseButtonPressed->button == sf::Mouse::Button::Left) {
     UI::Core::HandleLMBPress(sf::Vector2i{Cursor::position.x, Cursor::position.y});
   }

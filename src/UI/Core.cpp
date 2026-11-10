@@ -31,6 +31,8 @@ void Core::init(sf::RenderWindow *_window, const std::filesystem::path &_fontFil
     std::cout << "[UI ERROR]: font filed was not found or could not be opened (" << _fontFile.string() << ")\n";
     return;
   }
+  
+  baseRectTransform.setSize(sf::Vector2f{windowSize});
 }
 
 void Core::update(float _dt) {
@@ -44,6 +46,15 @@ void Core::update(float _dt) {
 void Core::draw() {
   for(Element *element : elements) element->draw();
 }
+
+void Core::end() {
+  window = nullptr;
+
+  for(Element *element : elements) delete element;
+
+  pressedButton = nullptr;
+}
+
 
 void Core::HandleLMBPress(const sf::Vector2i _mousePos) {
   for(int i = static_cast<int>(buttons.size()) - 1; i >= 0; --i) {

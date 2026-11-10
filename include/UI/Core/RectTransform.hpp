@@ -7,7 +7,7 @@
 
 
 namespace UI {
-  enum class AnchorPosition {
+  enum class Allignment {
     TopLeft,
     TopMiddle,
     TopRight,
@@ -22,18 +22,21 @@ namespace UI {
 
     TypeCount //Leave last
   };
-  enum class AnchorScale {
-    None,
-    Horizontal,
-    Vertical,
-    Fill,
-
-    TypeCount //Leave last
-  };
 
 
   class UI_API RectTransform {
   public:
+    enum class SizeMode {
+      Fixed,
+      Horizontal,
+      Vertical,
+      Fill,
+
+      TypeCount //Leave last
+    };
+
+
+
     RectTransform(const sf::Vector2f _position = {}, const sf::Vector2f _scale = {});
 
     void setParent(RectTransform *_parent) noexcept;
@@ -53,19 +56,19 @@ namespace UI {
     sf::Vector2f  getGlobalSize() const noexcept;
 
 
-    void setAnchorPosition(AnchorPosition _anchorPosition) noexcept;
-    void setAnchorScale(AnchorScale _anchorScale) noexcept;
+    void setAnchorPosition(Allignment _anchorPosition) noexcept;
+    void setSizeMode(SizeMode _sizeMode) noexcept;
 
-    AnchorPosition getAnchorPosition() const noexcept;
-    AnchorScale    getAnchorScale() const noexcept;
+    Allignment getAnchorPosition() const noexcept;
+    SizeMode   getSizeMode() const noexcept;
 
 
 
   private:
     RectTransform *m_parent = nullptr;
 
-    AnchorPosition m_anchorPosition = AnchorPosition::Center;
-    AnchorScale    m_anchorScale    = AnchorScale::None;
+    Allignment m_anchorPosition = Allignment::TopLeft;
+    SizeMode       m_sizeMode    = SizeMode::Fixed;
 
     sf::FloatRect m_rect = sf::FloatRect{{0,0}, {100,50}};
   };

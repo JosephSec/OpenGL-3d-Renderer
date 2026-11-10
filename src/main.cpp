@@ -12,6 +12,7 @@
 #include <UI/Core.hpp>
 #include <UI/Elements/Square.hpp>
 #include <UI/Elements/Button.hpp>
+#include <UI/Elements/Text.hpp>
 
 #include <random>
 #include <chrono>
@@ -145,7 +146,6 @@ static void init_renderer() {
   Renderer::Core::init(true);
   Renderer::Core::window->setActive(true);
   initPost(Renderer::Core::windowSize);
-  UI::Core::init(Renderer::Core::window, System::PATH+"/assets/Roboto.ttf");
 
   shaders["Unlit"] = Renderer::Shader("Unlit");
   shaders["PostProcess"] = Renderer::Shader("PostProcess");
@@ -159,28 +159,91 @@ static void init_renderer() {
 
   LoadMeshShowcase();
 }
+
+static UI::RectTransform *grabbedWindow = nullptr;
+static sf::Vector2f windowGrabOffset = {0,0};
 static void init_ui() {
-  UI::Square *windowSquare = new UI::Square({25,25}, {200,300}, {50,50,50,255});
-  windowSquare->setParent(&UI::Core::baseRectTransform);
-  windowSquare->setAnchorPosition(UI::AnchorPosition::TopRight);
-
-  UI::Button *titleBarButton = new UI::Button({0,5}, {190,30}, {100,100,100,255});
-  titleBarButton->setParent(windowSquare);
-  titleBarButton->setAnchorPosition(UI::AnchorPosition::TopMiddle);
-  titleBarButton->setPressEvent([](UI::Button *b) -> bool {
-    std::cout << "Title Bar Pressed\n";
-    return true;
-  });
-  titleBarButton->setReleaseEvent([](UI::Button *b) -> bool {
-    std::cout << "Title Bar Released\n";
-    return true;
-  });
+  UI::Core::init(Renderer::Core::window, System::PATH+"/assets/Roboto.ttf");
 
 
-  UI::Core::elements.push_back(windowSquare);
-  UI::Core::elements.push_back(titleBarButton);
+  UI::Square *windowSquare; {
+    windowSquare = new UI::Square({25,25}, {200,300}, {50,50,50,255});
+    windowSquare->setParent(&UI::Core::baseRectTransform);
 
-  UI::Core::buttons.push_back(titleBarButton);
+    UI::Core::elements.push_back(windowSquare);
+  }
+
+  UI::PushButton *titleBarButton; {
+    titleBarButton = new UI::PushButton({0,5}, {190,15}, {100,100,100,255});
+    titleBarButton->setParent(windowSquare);
+    titleBarButton->setAnchorPosition(UI::Allignment::TopMiddle);
+    titleBarButton->setPressEvent([&](UI::Button *b) -> bool {
+      std::cout << "Title Bar Pressed\n";
+      grabbedWindow = b->getParent();
+      windowGrabOffset = grabbedWindow->getLocalPosition() - sf::Vector2f{User::Cursor::position.x, User::Cursor::position.y};
+      return true;
+    });
+    titleBarButton->setReleaseEvent([&](UI::Button *b) -> bool {
+      std::cout << "Title Bar Released\n";
+      grabbedWindow = nullptr;
+      return true;
+    });
+
+    UI::Core::elements.push_back(titleBarButton);
+    UI::Core::buttons.push_back(titleBarButton);
+  }
+
+  UI::Text *wireframeText; {
+    wireframeText = new UI::Text(UI::Core::font, {10,30}, {150,15}, "Wireframe View", sf::Color::White);
+    wireframeText->setAutoFit(false);
+    wireframeText->setCharacterSize(17);
+    wireframeText->setParent(windowSquare);
+
+    UI::Core::elements.push_back(wireframeText);
+  }
+  UI::ToggleButton *wireframeButton; {
+    wireframeButton = new UI::ToggleButton({10,30}, {20,20}, sf::Color::Green, sf::Color::Red);
+    wireframeButton->setParent(windowSquare);
+    wireframeButton->setAnchorPosition(UI::Allignment::TopRight);
+    wireframeButton->attachState(&wireframeMode);
+    wireframeButton->setPressEvent([](UI::Button *b) -> bool {
+      std::cout << "Wireframe Button Pressed\n";
+      return true;
+    });
+    wireframeButton->setReleaseEvent([](UI::Button *b) -> bool {
+      std::cout << "Wireframe Button Released\n";
+      return true;
+    });
+
+    UI::Core::elements.push_back(wireframeButton);
+    UI::Core::buttons.push_back(wireframeButton);
+  }
+
+  UI::Text *postProcessText; {
+    postProcessText = new UI::Text(UI::Core::font, {10,60}, {150,15}, "Post Processing", sf::Color::White);
+    postProcessText->setAutoFit(false);
+    postProcessText->setCharacterSize(17);
+    postProcessText->setParent(windowSquare);
+
+    UI::Core::elements.push_back(postProcessText);
+  }
+  UI::ToggleButton *postProcessButton; {
+    postProcessButton = new UI::ToggleButton({10,60}, {20,20}, sf::Color::Green, sf::Color::Red);
+    postProcessButton->setParent(windowSquare);
+    postProcessButton->setAnchorPosition(UI::Allignment::TopRight);
+    postProcessButton->attachState(&doPost);
+    postProcessButton->setPressEvent([&](UI::Button *b) -> bool {
+      std::cout << "Post Process Button Pressed\n";
+      return true;
+    });
+    postProcessButton->setReleaseEvent([](UI::Button *b) -> bool {
+      std::cout << "Post Process Button Released\n";
+      return true;
+    });
+
+    UI::Core::elements.push_back(postProcessButton);
+    UI::Core::buttons.push_back(postProcessButton);
+  }
 }
 int main(int argc, char *argv[]) {
   System::init();
@@ -219,10 +282,13 @@ int main(int argc, char *argv[]) {
     { //Update
       System::update();
 
-      if(sf::Mouse::isButtonPressed(sf::Mouse::Button::Right)) { //Camera Control
+      User::Cursor::lockState = User::CursorLockMode::None;
+      if(sf::Mouse::isButtonPressed(sf::Mouse::Button::Right) && Renderer::Core::window->hasFocus()) { //Camera Control
         static constexpr float slowModeSpeed = 5;
         static constexpr float defaultModeSpeed = 25;
         static constexpr float fastModeSpeed = 50;
+
+        User::Cursor::lockState = User::CursorLockMode::Locked;
 
         glm::vec3 moveDir = glm::vec3(0);
         if(sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W)) moveDir -= glm::vec3(0,0,1);
@@ -265,6 +331,14 @@ int main(int argc, char *argv[]) {
         shaders["Skybox"].setUniform("uProj", projMat);
         shaders["Skybox"].setUniform("uView", viewMat);
       } //Shader Uniforms
+
+      if(grabbedWindow != nullptr) {
+        const sf::Vector2f mousePos = sf::Vector2f{
+          static_cast<float>(User::Cursor::position.x),
+          static_cast<float>(User::Cursor::position.y)
+        };
+        grabbedWindow->setPosition(mousePos + windowGrabOffset);
+      }
 
       User::update();
       UI::Core::update(System::deltaTime);
@@ -323,6 +397,7 @@ int main(int argc, char *argv[]) {
   }
 
   Renderer::Core::end();
+  UI::Core::end();
 
   return 0;
 }

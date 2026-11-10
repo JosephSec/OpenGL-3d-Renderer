@@ -5,15 +5,12 @@ using namespace UI;
 
 #include <SFML/Graphics/RectangleShape.hpp>
 
+#include <iostream>
 
-Button::Button(
-  const sf::Vector2f _pos,
-  const sf::Vector2f _size,
-  const sf::Color _color
-) : Element(_pos, _size), m_color(_color) {}
 
-void Button::update(float _dt) {}
-void Button::draw() {
+//PushButton
+void PushButton::update(float _dt) {}
+void PushButton::draw() {
   const sf::FloatRect globalRect = getGlobalRect();
 
   sf::RectangleShape shape(globalRect.size);
@@ -22,19 +19,56 @@ void Button::draw() {
   Core::window->draw(shape);
 }
 
-bool Button::tryPress(const sf::Vector2i _mousePos) const noexcept {
+bool PushButton::tryPress(const sf::Vector2i _mousePos) noexcept {
   const sf::FloatRect globalRect = getGlobalRect();
   if(globalRect.contains(sf::Vector2f{_mousePos})) {
-    if(m_pressEvent) return m_pressEvent(const_cast<Button*>(this));
+    if(m_pressEvent) return m_pressEvent(const_cast<PushButton*>(this));
     return true;
   }
   return false;
 }
-bool Button::tryRelease(const sf::Vector2i _mousePos) const noexcept {
+bool PushButton::tryRelease(const sf::Vector2i _mousePos) noexcept {
   const sf::FloatRect globalRect = getGlobalRect();
   if(globalRect.contains(sf::Vector2f{_mousePos})) {
-    if(m_releaseEvent) return m_releaseEvent(const_cast<Button*>(this));
+    if(m_releaseEvent) return m_releaseEvent(const_cast<PushButton*>(this));
     return true;
   }
   return false;
 }
+//PushButton
+
+
+//ToggleButton
+void ToggleButton::update(float _dt) {}
+void ToggleButton::draw() {
+  sf::Color fillColor = sf::Color::Blue;
+
+  if(m_state != nullptr) fillColor = (*m_state)? m_onColor : m_offColor;
+  else std::cout << "[UI ERROR]: ToggleButton has no state pointer attached\n";
+
+  const sf::FloatRect globalRect = getGlobalRect();
+
+  sf::RectangleShape shape(globalRect.size);
+  shape.setPosition(globalRect.position);
+  shape.setFillColor(fillColor);
+  Core::window->draw(shape);
+}
+
+bool ToggleButton::tryPress(const sf::Vector2i _mousePos) noexcept {
+  const sf::FloatRect globalRect = getGlobalRect();
+  if(globalRect.contains(sf::Vector2f{_mousePos})) {
+    if(m_pressEvent) return m_pressEvent(this);
+    return true;
+  }
+  return false;
+}
+bool ToggleButton::tryRelease(const sf::Vector2i _mousePos) noexcept {
+  const sf::FloatRect globalRect = getGlobalRect();
+  if(globalRect.contains(sf::Vector2f{_mousePos})) {
+    if(m_state != nullptr) setState(!getState());
+    if(m_releaseEvent) return m_releaseEvent(this);
+    return true;
+  }
+  return false;
+}
+//ToggleButton
