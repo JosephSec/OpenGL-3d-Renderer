@@ -396,7 +396,12 @@ int main(int argc, char *argv[]) {
     } //Render
   }
 
+  if(camera != nullptr) delete camera;
   Renderer::Core::end();
+
+  glDeleteFramebuffers(1, &fbo);
+  glDeleteVertexArrays(1, &vao);
+
   UI::Core::end();
 
   return 0;

@@ -45,4 +45,6 @@ void Core::display() {
   window->display();
 }
 
-void Core::end() {}
+void Core::end() {
+  delete window;
+}

@@ -22,6 +22,8 @@ Mesh::Mesh(Mesh &&_o) {
   m_instanceVbo = std::move(_o.m_instanceVbo);
 }
 Mesh &Mesh::operator=(Mesh &&_o) {
+  if(m_vao != 0) glDeleteVertexArrays(1, &m_vao);
+
   m_vertices = std::move(_o.m_vertices);
   m_indices = std::move(_o.m_indices);
   m_instances = std::move(_o.m_instances);
