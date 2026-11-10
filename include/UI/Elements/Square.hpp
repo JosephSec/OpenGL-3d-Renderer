@@ -19,6 +19,10 @@ namespace UI {
     void update(float _dt) override;
     void draw() override;
 
+    bool tryPress(const sf::Vector2i _mousePos) noexcept override { return false; }
+    bool tryRelease(const sf::Vector2i _mousePos) noexcept override { return false; }
+
+
     void setColor(const sf::Color _color) noexcept {
       m_color = _color;
     }

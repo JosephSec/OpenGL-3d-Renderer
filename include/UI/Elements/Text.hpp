@@ -23,6 +23,9 @@ namespace UI {
     void update(float _dt) override;
     void draw() override;
 
+    bool tryPress(const sf::Vector2i _mousePos) noexcept override { return false; }
+    bool tryRelease(const sf::Vector2i _mousePos) noexcept override { return false; }
+
 
     inline void setAutoFit(bool _doAutoFit) noexcept {
       m_autoFit = _doAutoFit;
@@ -44,7 +47,7 @@ namespace UI {
       m_fitDirty = true;
     }
     inline std::string getString() const noexcept {
-      return m_text.getString();
+      return m_text.getString().toAnsiString();
     }
 
     inline void setFont(const sf::Font &_font) noexcept {

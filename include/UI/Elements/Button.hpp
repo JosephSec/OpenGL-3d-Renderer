@@ -22,9 +22,6 @@ namespace UI {
     virtual void update(float _dt) override = 0;
     virtual void draw() override = 0;
 
-    virtual bool tryPress(const sf::Vector2i _mousePos) noexcept = 0;
-    virtual bool tryRelease(const sf::Vector2i _mousePos) noexcept = 0;
-
     inline void setPressEvent(const std::function<bool(Button*)> _event) noexcept {
       m_pressEvent = _event;
     }
@@ -34,8 +31,8 @@ namespace UI {
 
 
   protected:
-    std::function<bool(Button*)> m_pressEvent;
-    std::function<bool(Button*)> m_releaseEvent;
+    std::function<bool(Button*)> m_pressEvent = [](Button*) -> bool { return true; };
+    std::function<bool(Button*)> m_releaseEvent = [](Button*) -> bool { return true; };
   };
 
   class UI_API PushButton : public Button {

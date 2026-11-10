@@ -136,7 +136,6 @@ static void endPost(Renderer::Shader *_shader, Renderer::Camera *_camera, float 
   glEnable(GL_DEPTH_TEST);
 }
 
-
 static Renderer::Skybox skybox;
 static Renderer::Camera *camera = nullptr;
 
@@ -157,13 +156,31 @@ static void init_renderer() {
   skybox();
   skybox.loadFromFolder(System::PATH+"/assets/skyboxs/OvercastSunset");
 
-  LoadMeshShowcase();
+  LoadTestScene();
 }
 
+
+static bool windowActive = false;
 static UI::RectTransform *grabbedWindow = nullptr;
 static sf::Vector2f windowGrabOffset = {0,0};
 static void init_ui() {
   UI::Core::init(Renderer::Core::window, System::PATH+"/assets/Roboto.ttf");
+
+
+  UI::ToggleButton *windowActiveButton; {
+    windowActiveButton = new UI::ToggleButton({10,30}, {20,20}, sf::Color::Green, sf::Color::Red);
+    windowActiveButton->setParent(&UI::Core::baseRectTransform);
+    windowActiveButton->setAnchorPosition(UI::Allignment::TopLeft);
+    windowActiveButton->attachState(&windowActive);
+    windowActiveButton->setPressEvent([](UI::Button *b) -> bool {
+
+      return true;
+    });
+    windowActiveButton->setReleaseEvent([](UI::Button *b) -> bool { return true; });
+
+    UI::Core::elements.push_back(windowActiveButton);
+    UI::Core::buttons.push_back(windowActiveButton);
+  }
 
 
   UI::Square *windowSquare; {
@@ -245,10 +262,81 @@ static void init_ui() {
     UI::Core::buttons.push_back(postProcessButton);
   }
 }
+
+
 int main(int argc, char *argv[]) {
   System::init();
   init_renderer();
   init_ui();
+
+  static int layers = 2;
+  static int branches = 2;
+  static float spacing = 120;
+  static float height = 60;
+
+  struct Node {
+    bool active = true;
+    UI::Element *element = nullptr;
+    std::vector<Node*> children;
+
+    void draw() {
+      if(element == nullptr) return;
+
+      if(active == true) {
+        for(Node* child : children) child->draw();        
+      }
+
+      element->draw();
+    }
+
+    bool tryPress(const sf::Vector2i _mousePos) {
+      if(element == nullptr) return false;
+
+      if(active == true) {
+        const int childCount = children.size();
+
+        for(int i = childCount - 1; i >= 0; i--) {
+          if(children[i]->tryPress(_mousePos) == true) return true;
+        }
+      }
+
+      return element->tryPress(_mousePos);
+    }
+
+    void build(int _depth, Node *_parent, int _index = 0) {
+      UI::ToggleButton *newElement; {
+        newElement = new UI::ToggleButton(
+          _parent != nullptr ? sf::Vector2f{
+            (-((branches - 1) / 2.0f) + _index) * (spacing / std::pow(2.0f, (layers - _depth))), 
+            height 
+          } : sf::Vector2f{0.0f, 0.0f},
+          {20,20}
+        );
+        newElement->setParent(_parent != nullptr? _parent->element : &UI::Core::baseRectTransform);
+        newElement->setAnchorPosition(UI::Allignment::Center);
+        newElement->attachState(&active);
+        newElement->setPressEvent([this](UI::Button* b) -> bool {
+          std::cout << "Node was pressed\n";
+          active = !active;
+          return true;
+        });
+
+        element = newElement;
+      }
+
+      if(_depth == 0) return;
+
+      children.resize(branches);
+
+      for(int i = 0; i < children.size(); i++) {
+        children[i] = new Node();
+        children[i]->build(_depth - 1, this, i);
+      }
+    }
+  };
+
+  Node baseNode;
+  // baseNode.build(layers, nullptr, 0);
 
 
   while(Renderer::Core::window->isOpen()) {
@@ -272,7 +360,10 @@ int main(int argc, char *argv[]) {
         
         else if(keyPressed->code == sf::Keyboard::Key::F11) toggleBorderlessFullscreen(*Renderer::Core::window);
       }
-      else if(const auto *mouseButtonPressed = event.getIf<sf::Event::MouseButtonPressed>()) User::HandleMouseButtonPressed(mouseButtonPressed);
+      else if(const auto *mouseButtonPressed = event.getIf<sf::Event::MouseButtonPressed>()) {
+        User::HandleMouseButtonPressed(mouseButtonPressed);
+        baseNode.tryPress(mouseButtonPressed->position);
+      }
       else if(const auto *mouseButtonReleased = event.getIf<sf::Event::MouseButtonReleased>()) User::HandleMouseButtonReleased(mouseButtonReleased);
     }
 
@@ -343,7 +434,7 @@ int main(int argc, char *argv[]) {
       User::update();
       UI::Core::update(System::deltaTime);
 
-      UpdateMeshShowcase(System::deltaTime);
+      UpdateTestScene(System::deltaTime);
     } //Update
 
     { //Render
@@ -367,7 +458,7 @@ int main(int argc, char *argv[]) {
         } //GL Init
 
         if(doPost) beginPost();
-        skybox.draw(&shaders["Skybox"], camera);
+        // skybox.draw(&shaders["Skybox"], camera);
 
         for(const Renderer::RenderCommand &cmd : renderCommands) cmd.draw();
 
@@ -387,6 +478,8 @@ int main(int argc, char *argv[]) {
 
 
         UI::Core::draw();
+
+        baseNode.draw();
 
         Renderer::Core::window->popGLStates();
       } //UI

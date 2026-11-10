@@ -54,7 +54,7 @@ sf::Vector2f Text::m_AllignmentFactor() const noexcept {
   }
   return {0.0f, 0.0f};
 }
-void Text::m_FitToRect() {
+void Text::m_FitToRect() noexcept {
   static constexpr unsigned int minSize = 1;
   static constexpr unsigned int maxSize = 512;
 
