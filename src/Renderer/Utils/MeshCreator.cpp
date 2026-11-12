@@ -94,6 +94,60 @@ Mesh MeshCreator::Cylinder(float _radius, float _height, size_t _faces, CreatePa
 
   return cylinder;
 }
+Mesh MeshCreator::UVSphere(float _radius, size_t _stacks, size_t _sectors, CreateParams _params) {
+  Mesh sphere;
+  sphere();
+
+  if (_stacks == 0 || _sectors == 0) return sphere;
+
+  { // vertices
+    std::vector<Mesh::Vertex> vertices;
+    vertices.reserve((_stacks + 1) * (_sectors + 1));
+
+    for (size_t i = 0; i <= _stacks; i++) {
+      float theta    = glm::pi<float>() * static_cast<float>(i) / static_cast<float>(_stacks);
+      float sinTheta = glm::sin(theta);
+      float cosTheta = glm::cos(theta);
+      float v        = static_cast<float>(i) / static_cast<float>(_stacks);
+
+      for (size_t j = 0; j <= _sectors; j++) {
+        float phi = glm::two_pi<float>() * static_cast<float>(j) / static_cast<float>(_sectors);
+        float u   = static_cast<float>(j) / static_cast<float>(_sectors);
+
+        // Normal = outward unit vector; position = normal * radius
+        glm::vec3 n = {sinTheta * glm::cos(phi), cosTheta, sinTheta * glm::sin(phi)};
+
+        vertices.push_back(Mesh::Vertex{n * _radius, {1, 1, 1, 1}, {u, v}, n});
+      }
+    }
+
+    sphere.setVertices(vertices, _params.usage, _params.saveCPUSide);
+  } // vertices
+
+  { // indices
+    // Winding matches existing GL_CW front-face convention used by the renderer.
+    // Derives from the same axis direction as Cylinder's side triangles.
+    std::vector<Mesh::Index> indices;
+    indices.reserve(_stacks * _sectors * 6);
+
+    for (size_t i = 0; i < _stacks; i++) {
+      for (size_t j = 0; j < _sectors; j++) {
+        Mesh::Index v0 = static_cast<Mesh::Index>( i      * (_sectors + 1) + j    );
+        Mesh::Index v1 = static_cast<Mesh::Index>( i      * (_sectors + 1) + j + 1);
+        Mesh::Index v2 = static_cast<Mesh::Index>((i + 1) * (_sectors + 1) + j    );
+        Mesh::Index v3 = static_cast<Mesh::Index>((i + 1) * (_sectors + 1) + j + 1);
+
+        // Both triangles are CW from outside; degenerate at poles are harmless (zero area)
+        indices.insert(indices.end(), {v0, v2, v3});
+        indices.insert(indices.end(), {v0, v3, v1});
+      }
+    }
+
+    sphere.setIndices(indices, _params.usage, _params.saveCPUSide);
+  } // indices
+
+  return sphere;
+}
 //3D
 
 //2D

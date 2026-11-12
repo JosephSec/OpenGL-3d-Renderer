@@ -47,6 +47,8 @@ namespace Renderer {
 static std::vector<Renderer::RenderCommand> renderCommands;
 static std::vector<Renderer::Mesh> meshes;
 static std::map<std::string, Renderer::Shader> shaders;
+static Renderer::Camera *camera = nullptr;
+static Renderer::Skybox skybox;
 #include <Scenes.inl>
 
 
@@ -135,9 +137,6 @@ static void endPost(Renderer::Shader *_shader, Renderer::Camera *_camera, float 
 
   glEnable(GL_DEPTH_TEST);
 }
-
-static Renderer::Skybox skybox;
-static Renderer::Camera *camera = nullptr;
 
 static bool wireframeMode = false;
 static bool doPost = false;

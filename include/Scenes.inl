@@ -7,6 +7,8 @@ using namespace Renderer;
 // static std::vector<Renderer::RenderCommand> renderCommands;
 // static std::vector<Renderer::Mesh> meshes;
 // static std::map<std::string, Renderer::Shader> shaders;
+// static Renderer::Camera *camera = nullptr;
+// static Renderer::Skybox skybox;
 //before .inl
 
 
@@ -77,158 +79,404 @@ static void UpdateMeshShowcase(float _dt) {
 }
 
 static void LoadTestScene() {
-  // 2 (Sun Core/Shell) + 5 (Planets) + 1 (Moon) + 1 (Saturn Ring) + 5 (Orbits) + 6 (Meteors) + 200 (Stars) = 220
-  ReserveScene(220);
+  // Object breakdown:
+  // 1   Sun UVSphere (pulsing)
+  // 6   Planets: Mercury/Venus/Earth/Mars/Jupiter/Saturn (UVSphere)
+  // 5   Saturn rings gradient (WireCircle × 5)
+  // 4   Moons: Luna/Phobos/Deimos/Titan (UVSphere)
+  // 3   Atmospheric halos: Earth/Jupiter/Saturn (WireCircle, billboarded)
+  // 6   Orbit tracks (WireCircle × 6)
+  // 1   Comet (Triangle, elliptical path)
+  // 6   Meteors (Triangle × 6)
+  // 400 Asteroid belt (Triangle × 400)
+  // 200 Stars — spectral color classes (billboarded Quad/Triangle × 200)
+  // TOTAL = 632
+  ReserveScene(632);
 
-  // ==========================================
-  // 1. CELESTIAL BODIES & ORBITS (0 - 13)
-  // ==========================================
-  // 0: Sun (Wire Shell)
-  AddObject(MeshCreator::WireSphere(), Transform({0,0,0}, glm::quat(), {3,3,3}), "Unlit", GL_LINES); SetColor({1.0f, 0.6f, 0.0f, 1.0f});
-  // 1: Sun Core (Solid Core)
   glm::quat flatRotation = glm::angleAxis(glm::radians(90.0f), glm::vec3{1,0,0});
-  AddObject(MeshCreator::Circle(), Transform({0,0,0}, flatRotation, {2.8f, 2.8f, 2.8f}), "Unlit", GL_TRIANGLES); SetColor({1.0f, 0.9f, 0.2f, 1.0f});
-  // 2: Mercury
-  AddObject(MeshCreator::WireSphere(), Transform({4.5f,0,0}, glm::quat(), glm::vec3(.4f)), "Unlit", GL_LINES); SetColor({0.6f, 0.6f, 0.6f, 1.0f});
-  // 3: Venus
-  AddObject(MeshCreator::WireSphere(), Transform({6.5f,0,0}, glm::quat(), glm::vec3(.8f)), "Unlit", GL_LINES); SetColor({0.9f, 0.7f, 0.5f, 1.0f});
-  // 4: Earth
-  AddObject(MeshCreator::WireSphere(), Transform({9.0f,0,0}, glm::quat(), glm::vec3(.9f)), "Unlit", GL_LINES); SetColor({0.2f, 0.5f, 1.0f, 1.0f});
-  // 5: Mars
-  AddObject(MeshCreator::WireSphere(), Transform({12.0f,0,0}, glm::quat(), glm::vec3(.6f)), "Unlit", GL_LINES); SetColor({1.0f, 0.3f, 0.1f, 1.0f});
-  // 6: Moon
-  AddObject(MeshCreator::WireSphere(), Transform({10.2f,0,0}, glm::quat(), glm::vec3(.2f)), "Unlit", GL_LINES); SetColor({0.8f, 0.8f, 0.8f, 1.0f});
-  // 7: Saturn Body
-  AddObject(MeshCreator::WireSphere(), Transform({16.0f,0,0}, glm::quat(), glm::vec3(1.3f)), "Unlit", GL_LINES); SetColor({0.85f, 0.75f, 0.55f, 1.0f});
-  // 8: Saturn Ring
-  AddObject(MeshCreator::WireCircle(), Transform({16.0f,0,0}, flatRotation, glm::vec3(2.5f)), "Unlit", GL_LINES); SetColor({0.7f, 0.6f, 0.5f, 0.8f});
 
-  // Orbit Track Grids (9 - 13)
-  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3(4.5f)), "Unlit", GL_LINES); SetColor({0.15f,0.15f,0.15f,1});
-  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3(6.5f)), "Unlit", GL_LINES); SetColor({0.15f,0.15f,0.15f,1});
-  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3(9.0f)), "Unlit", GL_LINES); SetColor({0.15f,0.15f,0.15f,1});
-  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3(12.0f)), "Unlit", GL_LINES); SetColor({0.15f,0.15f,0.15f,1});
-  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3(16.0f)), "Unlit", GL_LINES); SetColor({0.15f,0.15f,0.15f,1});
+  // ============================================================
+  // 0. SUN — solid UVSphere (scale pulses in UpdateTestScene)
+  // ============================================================
+  AddObject(MeshCreator::UVSphere(2.8f, 24, 24), Transform({0,0,0}), "Unlit", GL_TRIANGLES);
+  SetColor({1.0f, 0.90f, 0.25f, 1.0f});
 
-  // ==========================================
-  // 2. METEOR SHOWER IN 3D SPACE (14 - 19)
-  // ==========================================
-  // Distributed across the X, Y, and Z axes so they streak through 3D space, not just across a 2D viewport canvas
-  glm::quat meteorDir = glm::angleAxis(glm::radians(-35.0f), glm::vec3{0, 0, 1}); 
-  AddObject(MeshCreator::Triangle(), Transform({-15.0f, 8.0f, -5.0f},  meteorDir, {0.1f, 1.2f, 0.1f}), "Unlit", GL_TRIANGLES); SetColor({1.0f, 0.5f, 0.2f, 0.8f});
-  AddObject(MeshCreator::Triangle(), Transform({-12.0f, 11.0f, 8.0f},  meteorDir, {0.08f, 0.9f, 0.08f}), "Unlit", GL_TRIANGLES); SetColor({1.0f, 0.8f, 0.4f, 0.6f});
-  AddObject(MeshCreator::Triangle(), Transform({-18.0f, 9.0f, -12.0f}, meteorDir, {0.12f, 1.5f, 0.12f}), "Unlit", GL_TRIANGLES); SetColor({1.0f, 0.4f, 0.3f, 0.7f});
-  AddObject(MeshCreator::Triangle(), Transform({-5.0f,  14.0f, 4.0f},   meteorDir, {0.07f, 0.8f, 0.07f}), "Unlit", GL_TRIANGLES); SetColor({0.5f, 0.8f, 1.0f, 0.5f});
-  AddObject(MeshCreator::Triangle(), Transform({-22.0f, 6.0f,  15.0f},  meteorDir, {0.15f, 1.8f, 0.15f}), "Unlit", GL_TRIANGLES); SetColor({1.0f, 0.6f, 0.2f, 0.9f});
-  AddObject(MeshCreator::Triangle(), Transform({-9.0f,  12.0f, -2.0f},  meteorDir, {0.1f,  1.1f, 0.1f}), "Unlit", GL_TRIANGLES); SetColor({1.0f, 0.9f, 0.6f, 0.8f});
+  // ============================================================
+  // 1-6. PLANETS — UVSphere
+  // ============================================================
+  // 1: Mercury — gray, 4.5u
+  AddObject(MeshCreator::UVSphere(0.35f, 10, 10), Transform({4.5f,0,0}), "Unlit", GL_TRIANGLES);
+  SetColor({0.65f, 0.62f, 0.60f, 1.0f});
+  // 2: Venus — pale yellow-orange, 6.5u
+  AddObject(MeshCreator::UVSphere(0.75f, 14, 14), Transform({6.5f,0,0}), "Unlit", GL_TRIANGLES);
+  SetColor({0.95f, 0.78f, 0.45f, 1.0f});
+  // 3: Earth — blue-white, 9.0u
+  AddObject(MeshCreator::UVSphere(0.85f, 16, 16), Transform({9.0f,0,0}), "Unlit", GL_TRIANGLES);
+  SetColor({0.25f, 0.52f, 1.0f, 1.0f});
+  // 4: Mars — rust-red, 12.0u
+  AddObject(MeshCreator::UVSphere(0.50f, 12, 12), Transform({12.0f,0,0}), "Unlit", GL_TRIANGLES);
+  SetColor({0.95f, 0.28f, 0.08f, 1.0f});
+  // 5: Jupiter — warm tan, 18.0u
+  AddObject(MeshCreator::UVSphere(2.00f, 20, 20), Transform({18.0f,0,0}), "Unlit", GL_TRIANGLES);
+  SetColor({0.90f, 0.72f, 0.50f, 1.0f});
+  // 6: Saturn — golden, 25.0u
+  AddObject(MeshCreator::UVSphere(1.60f, 18, 18), Transform({25.0f,0,0}), "Unlit", GL_TRIANGLES);
+  SetColor({0.88f, 0.78f, 0.52f, 1.0f});
 
-  // ==========================================
-  // 3. PROCEDURAL 3D STARFIELD GENERATOR (20 - 219)
-  // ==========================================
-  // Seeds the random generator to keep star positions consistent on every load execution
-  srand(42); 
+  // ============================================================
+  // 7-11. SATURN RINGS — 5-layer gradient (innermost → outermost)
+  // Alpha falls off outward to fake Cassini Division density drop
+  // ============================================================
+  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(4.0f)), "Unlit", GL_LINES); SetColor({0.90f,0.82f,0.60f,0.85f});
+  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(4.8f)), "Unlit", GL_LINES); SetColor({0.85f,0.75f,0.55f,0.70f});
+  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(5.6f)), "Unlit", GL_LINES); SetColor({0.78f,0.68f,0.48f,0.45f}); // Cassini-ish gap
+  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(6.4f)), "Unlit", GL_LINES); SetColor({0.75f,0.65f,0.45f,0.30f});
+  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(7.6f)), "Unlit", GL_LINES); SetColor({0.70f,0.60f,0.40f,0.12f}); // faint outer
 
+  // ============================================================
+  // 12-15. MOONS — UVSphere
+  // ============================================================
+  // 12: Luna (Earth's moon)
+  AddObject(MeshCreator::UVSphere(0.22f, 10, 10), Transform({10.3f,0,0}), "Unlit", GL_TRIANGLES);
+  SetColor({0.80f, 0.80f, 0.80f, 1.0f});
+  // 13: Phobos (Mars inner moon — fast)
+  AddObject(MeshCreator::UVSphere(0.08f, 8, 8), Transform({12.6f,0,0}), "Unlit", GL_TRIANGLES);
+  SetColor({0.55f, 0.38f, 0.30f, 1.0f});
+  // 14: Deimos (Mars outer moon — slower)
+  AddObject(MeshCreator::UVSphere(0.06f, 7, 7), Transform({12.95f,0,0}), "Unlit", GL_TRIANGLES);
+  SetColor({0.50f, 0.35f, 0.28f, 1.0f});
+  // 15: Titan (Saturn's large moon — hazy orange)
+  AddObject(MeshCreator::UVSphere(0.30f, 12, 12), Transform({27.5f,0,0}), "Unlit", GL_TRIANGLES);
+  SetColor({0.90f, 0.68f, 0.35f, 1.0f});
+
+  // ============================================================
+  // 16-18. ATMOSPHERIC HALOS — WireCircle, billboarded in Update
+  // Follow their planet and face the camera each frame
+  // ============================================================
+  // 16: Earth halo — faint blue
+  AddObject(MeshCreator::WireCircle(), Transform({9.0f,0,0}, flatRotation, glm::vec3(2.4f)), "Unlit", GL_LINES);
+  SetColor({0.30f, 0.55f, 1.0f, 0.09f});
+  // 17: Jupiter halo — faint tan
+  AddObject(MeshCreator::WireCircle(), Transform({18.0f,0,0}, flatRotation, glm::vec3(5.5f)), "Unlit", GL_LINES);
+  SetColor({0.90f, 0.72f, 0.50f, 0.07f});
+  // 18: Saturn halo — faint gold, wide
+  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(8.5f)), "Unlit", GL_LINES);
+  SetColor({0.88f, 0.78f, 0.52f, 0.06f});
+
+  // ============================================================
+  // 19-24. ORBIT TRACKS — static, no Update needed
+  // ============================================================
+  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3( 4.5f)), "Unlit", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Mercury
+  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3( 6.5f)), "Unlit", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Venus
+  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3( 9.0f)), "Unlit", GL_LINES); SetColor({0.14f,0.17f,0.26f,1.0f}); // Earth (subtle blue)
+  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3(12.0f)), "Unlit", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Mars
+  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3(18.0f)), "Unlit", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Jupiter
+  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3(25.0f)), "Unlit", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Saturn
+
+  // ============================================================
+  // 25. COMET — elongated Triangle, icy blue-white
+  // Orbits on a wide ellipse (semi-major 22, semi-minor 10)
+  // Update rotates tail to point away from sun
+  // ============================================================
+  AddObject(MeshCreator::Triangle(), Transform({22.0f,2.0f,0.0f}, glm::quat(), {0.12f,2.8f,0.12f}), "Unlit", GL_TRIANGLES);
+  SetColor({0.85f, 0.95f, 1.0f, 0.90f});
+
+  // ============================================================
+  // 26-31. METEOR SHOWER — 6 Triangles
+  // ============================================================
+  glm::quat meteorTilt = glm::angleAxis(glm::radians(-40.0f), glm::vec3{0,0,1});
+  AddObject(MeshCreator::Triangle(), Transform({-18.0f, 9.0f,  -6.0f}, meteorTilt, {0.10f,1.3f,0.10f}), "Unlit", GL_TRIANGLES); SetColor({1.0f,0.55f,0.2f,0.85f});
+  AddObject(MeshCreator::Triangle(), Transform({-14.0f,12.0f,   9.0f}, meteorTilt, {0.08f,1.0f,0.08f}), "Unlit", GL_TRIANGLES); SetColor({1.0f,0.80f,0.4f,0.65f});
+  AddObject(MeshCreator::Triangle(), Transform({-20.0f,10.0f, -13.0f}, meteorTilt, {0.12f,1.6f,0.12f}), "Unlit", GL_TRIANGLES); SetColor({1.0f,0.42f,0.3f,0.75f});
+  AddObject(MeshCreator::Triangle(), Transform({ -6.0f,15.0f,   5.0f}, meteorTilt, {0.07f,0.9f,0.07f}), "Unlit", GL_TRIANGLES); SetColor({0.6f,0.85f,1.0f,0.55f});
+  AddObject(MeshCreator::Triangle(), Transform({-25.0f, 7.0f,  16.0f}, meteorTilt, {0.15f,1.9f,0.15f}), "Unlit", GL_TRIANGLES); SetColor({1.0f,0.60f,0.2f,0.90f});
+  AddObject(MeshCreator::Triangle(), Transform({-10.0f,13.0f,  -3.0f}, meteorTilt, {0.10f,1.2f,0.10f}), "Unlit", GL_TRIANGLES); SetColor({1.0f,0.90f,0.6f,0.80f});
+
+  // ============================================================
+  // 32-431. ASTEROID BELT — 400 tiny Triangles
+  // Torus band: 13.5 → 16.5 units (between Mars 12.0 and Jupiter 18.0)
+  // Update drives each asteroid's individual orbital motion
+  // ============================================================
+  srand(99);
+  for (int i = 0; i < 400; i++) {
+    float radius = 13.5f + (rand() % 300) / 100.0f;
+    float angle  = (rand() % 628) / 100.0f;
+    float y      = ((rand() % 100) - 50) / 100.0f;
+    float scale  = 0.03f + (rand() % 6) / 100.0f;
+
+    glm::vec3 pos = {radius * glm::cos(angle), y, radius * glm::sin(angle)};
+
+    float r = 0.45f + (rand() % 20) / 100.0f;
+    float g = 0.38f + (rand() % 15) / 100.0f;
+    float b = 0.30f + (rand() % 10) / 100.0f;
+
+    AddObject(MeshCreator::Triangle(), Transform(pos, glm::quat(), glm::vec3(scale)), "Unlit", GL_TRIANGLES);
+    SetColor({r, g, b, 1.0f});
+  }
+
+  // ============================================================
+  // 432-631. STARFIELD — 200 billboarded Quad/Triangle
+  // 5 spectral classes: O/B blue-white, A white, F/G yellow-white,
+  //                     K orange, M red — roughly matching real ratios
+  // ============================================================
+  srand(42);
   for (int i = 0; i < 200; i++) {
-    // Generate a random vector direction using standard spherical coordinates
-    float theta = (rand() % 360) * 3.14159f / 180.f;
-    float phi = (rand() % 180) * 3.14159f / 180.f;
-    
-    // Position stars in a massive 3D shell radius outside the solar system (distance between 40 and 70 units away)
-    float radius = 40.0f + (rand() % 300 / 10.0f); 
+    float theta  = (rand() % 360) * glm::pi<float>() / 180.0f;
+    float phi    = (rand() % 180) * glm::pi<float>() / 180.0f;
+    float radius = 50.0f + (rand() % 400) / 10.0f;
 
-    glm::vec3 starPosition;
-    starPosition.x = radius * sin(phi) * cos(theta);
-    starPosition.y = radius * cos(phi);
-    starPosition.z = radius * sin(phi) * sin(theta);
+    glm::vec3 pos = {
+      radius * glm::sin(phi) * glm::cos(theta),
+      radius * glm::cos(phi),
+      radius * glm::sin(phi) * glm::sin(theta)
+    };
 
-    // Randomize star sizing slightly to generate depth perception
-    float starScale = 0.05f + (rand() % 10 / 100.0f);
+    float scale = 0.04f + (rand() % 12) / 100.0f;
+    float alpha = 0.35f + (rand() % 6)  / 10.0f;
 
-    // Give some stars subtle tint variations (pure white, soft blue-white, pale yellow-white)
-    float blueTint = 0.8f + (rand() % 20 / 100.0f);
-    float redTint  = 0.8f + (rand() % 20 / 100.0f);
+    // Spectral class by index — repeats in a 10-cycle pattern
+    glm::vec4 starColor;
+    int cls = i % 10;
+    if      (cls < 2) starColor = {0.70f, 0.80f, 1.00f, alpha}; // O/B: hot blue-white (20%)
+    else if (cls < 5) starColor = {0.90f, 0.92f, 1.00f, alpha}; // A:   white-blue (30%)
+    else if (cls < 8) starColor = {1.00f, 0.95f, 0.70f, alpha}; // F/G: yellow-white (30%)
+    else if (cls < 9) starColor = {1.00f, 0.60f, 0.30f, alpha}; // K:   orange (10%)
+    else              starColor = {1.00f, 0.30f, 0.20f, alpha}; // M:   red (10%)
 
-    // Alternate primitive structures between Quads and Triangles for geometric texturing
-    if (i % 2 == 0) {
-      AddObject(MeshCreator::Quad(), Transform(starPosition, glm::quat(), glm::vec3(starScale)), "Unlit", GL_TRIANGLES);
-    } else {
-      AddObject(MeshCreator::Triangle(), Transform(starPosition, glm::quat(), glm::vec3(starScale)), "Unlit", GL_TRIANGLES);
-    }
+    if (i % 2 == 0)
+      AddObject(MeshCreator::Quad(),     Transform(pos, glm::quat(), glm::vec3(scale)), "Unlit", GL_TRIANGLES);
+    else
+      AddObject(MeshCreator::Triangle(), Transform(pos, glm::quat(), glm::vec3(scale)), "Unlit", GL_TRIANGLES);
 
-    SetColor({redTint, blueTint, 1.0f, 0.4f + (rand() % 5 / 10.0f)}); // Varied transparency creates twinkle depth
+    SetColor(starColor);
   }
 }
+
 static void UpdateTestScene(float _dt) {
   static float _t = 0;
   _t += _dt;
 
-  if (renderCommands.size() < 220) return;
+  if (renderCommands.size() < 632) return;
 
-  // Rotational Transformation Anchors
-  glm::quat universalSpin = glm::angleAxis(glm::radians(90.0f * _t), glm::vec3{0, 1, 0});
-  glm::quat earthTilt     = glm::angleAxis(glm::radians(23.5f), glm::vec3{0, 0, 1});
-  glm::quat marsTilt      = glm::angleAxis(glm::radians(25.0f), glm::vec3{0, 0, 1});
-  glm::quat saturnTilt    = glm::angleAxis(glm::radians(26.7f), glm::vec3{1, 0, 1});
-  glm::quat flatRotation  = glm::angleAxis(glm::radians(90.0f), glm::vec3{1, 0, 0});
+  // ============================================================
+  // ORBITAL SPEEDS — relative to Earth = 1.0 (365-day baseline)
+  // ============================================================
+  const float mercurySpeed = 4.15f;
+  const float venusSpeed   = 1.62f;
+  const float earthSpeed   = 1.00f;
+  const float marsSpeed    = 0.53f;
+  const float jupiterSpeed = 0.084f;
+  const float saturnSpeed  = 0.034f;
+  const float lunaSpeed    = 10.0f;
+  const float phobosSpeed  = 25.0f;
+  const float deimosSpeed  = 12.0f;
+  const float titanSpeed   =  4.5f;
+  const float cometSpeed   =  0.08f;
 
-  // 0 & 1: Sun System Setup
-  renderCommands[0].transform.rotation = universalSpin;
-  renderCommands[1].transform.rotation = flatRotation * universalSpin;
+  glm::quat flatRotation = glm::angleAxis(glm::radians(90.0f),  glm::vec3{1,0,0});
+  glm::quat selfSpin     = glm::angleAxis(glm::radians(45.0f * _t), glm::vec3{0,1,0});
+  glm::quat sunSpin      = glm::angleAxis(glm::radians( 8.0f * _t), glm::vec3{0,1,0});
+  glm::quat earthTilt    = glm::angleAxis(glm::radians(23.5f),  glm::vec3{0,0,1});
+  glm::quat marsTilt     = glm::angleAxis(glm::radians(25.2f),  glm::vec3{0,0,1});
+  glm::quat jupiterTilt  = glm::angleAxis(glm::radians( 3.1f),  glm::vec3{0,0,1});
+  glm::quat saturnTilt   = glm::angleAxis(glm::radians(26.7f),  glm::vec3{0,0,1});
 
-  // 2: Mercury Orbit
-  float mercuryAngle = _t * 2.0f; 
-  renderCommands[2].transform.position = glm::vec3(glm::cos(mercuryAngle) * 4.5f, 0.0f, glm::sin(mercuryAngle) * 4.5f);
-  renderCommands[2].transform.rotation = universalSpin;
+  auto orbitPos = [](float angle, float radius, float inclineDeg) -> glm::vec3 {
+    float inc = glm::radians(inclineDeg);
+    return {radius * glm::cos(angle),
+            radius * glm::sin(angle) * glm::sin(inc),
+            radius * glm::sin(angle) * glm::cos(inc)};
+  };
 
-  // 3: Venus Orbit
-  float venusAngle = _t * 1.5f;
-  renderCommands[3].transform.position = glm::vec3(glm::cos(venusAngle) * 6.5f, 0.0f, glm::sin(venusAngle) * 6.5f);
-  renderCommands[3].transform.rotation = universalSpin;
+  // ============================================================
+  // 0. SUN — slow spin + subtle breathing pulse
+  // ============================================================
+  float sunPulse = 1.0f + 0.015f * glm::sin(_t * 0.35f);
+  renderCommands[0].transform.rotation = sunSpin;
+  renderCommands[0].transform.scale    = glm::vec3(sunPulse);
 
-  // 4: Earth Orbit (Tilted)
-  float earthAngle = _t * 1.0f;
-  glm::vec3 earthPos = glm::vec3(glm::cos(earthAngle) * 9.0f, 0.0f, glm::sin(earthAngle) * 9.0f);
-  renderCommands[4].transform.position = earthPos;
-  renderCommands[4].transform.rotation = earthTilt * universalSpin;
+  // ============================================================
+  // 1-6. PLANETS
+  // ============================================================
+  glm::vec3 mercuryPos = orbitPos(_t * mercurySpeed,  4.5f, 7.0f);
+  renderCommands[1].transform.position = mercuryPos;
+  renderCommands[1].transform.rotation = selfSpin;
 
-  // 5: Mars Orbit (Tilted)
-  float marsAngle = _t * 0.8f;
-  renderCommands[5].transform.position = glm::vec3(glm::cos(marsAngle) * 12.0f, 0.0f, glm::sin(marsAngle) * 12.0f);
-  renderCommands[5].transform.rotation = marsTilt * universalSpin;
+  glm::vec3 venusPos = orbitPos(_t * venusSpeed, 6.5f, 3.4f);
+  renderCommands[2].transform.position = venusPos;
+  renderCommands[2].transform.rotation = selfSpin;
 
-  // 6: Moon Orbiting Earth
-  float moonAngle = _t * 5.0f;
-  float moonRadius = 1.3f;
-  renderCommands[6].transform.position = earthPos + glm::vec3(glm::cos(moonAngle) * moonRadius, 0.0f, glm::sin(moonAngle) * moonRadius);
-  renderCommands[6].transform.rotation = universalSpin;
+  glm::vec3 earthPos = orbitPos(_t * earthSpeed, 9.0f, 1.0f);
+  renderCommands[3].transform.position = earthPos;
+  renderCommands[3].transform.rotation = earthTilt * selfSpin;
 
-  // 7: Saturn Body
-  float saturnAngle = _t * 0.5f;
-  glm::vec3 saturnPos = glm::vec3(glm::cos(saturnAngle) * 16.0f, 0.0f, glm::sin(saturnAngle) * 16.0f);
-  renderCommands[7].transform.position = saturnPos;
-  renderCommands[7].transform.rotation = saturnTilt * universalSpin;
+  glm::vec3 marsPos = orbitPos(_t * marsSpeed, 12.0f, 1.85f);
+  renderCommands[4].transform.position = marsPos;
+  renderCommands[4].transform.rotation = marsTilt * selfSpin;
 
-  // 8: Saturn Flat Ring System
-  renderCommands[8].transform.position = saturnPos;
-  renderCommands[8].transform.rotation = saturnTilt * flatRotation;
+  glm::vec3 jupiterPos = orbitPos(_t * jupiterSpeed, 18.0f, 1.3f);
+  renderCommands[5].transform.position = jupiterPos;
+  renderCommands[5].transform.rotation = jupiterTilt * selfSpin;
 
-  // (Indices 9 to 13 are tracking orbits, static grid lines do not transform)
+  glm::vec3 saturnPos = orbitPos(_t * saturnSpeed, 25.0f, 2.5f);
+  renderCommands[6].transform.position = saturnPos;
+  renderCommands[6].transform.rotation = saturnTilt * selfSpin;
 
-  // ==========================================
-  // 3D METEOR STREAM UPDATE SYSTEM (14 - 19)
-  // ==========================================
-  // Velocity spreads down diagonally through three dimensions
-  glm::vec3 meteorVelocity = glm::vec3(-12.0f, -8.4f, 4.0f); 
+  // ============================================================
+  // 7-11. SATURN RINGS — follow Saturn's position + tilt
+  // ============================================================
+  for (size_t i = 7; i <= 11; i++) {
+    renderCommands[i].transform.position = saturnPos;
+    renderCommands[i].transform.rotation = saturnTilt * flatRotation;
+  }
 
-  for (size_t i = 14; i <= 19; i++) {
-    renderCommands[i].transform.position += meteorVelocity * _dt;
+  // ============================================================
+  // 12-15. MOONS
+  // ============================================================
+  // 12: Luna
+  float lunaAngle = _t * lunaSpeed;
+  renderCommands[12].transform.position = earthPos +
+    glm::vec3(glm::cos(lunaAngle) * 1.4f, 0.0f, glm::sin(lunaAngle) * 1.4f);
+  renderCommands[12].transform.rotation = selfSpin;
 
-    // Boundary wrapping: If a meteor sinks below our horizon threshold plane, reset it high into the 3D sky dome
-    if (renderCommands[i].transform.position.y < -10.0f) {
-       float dispersionOffset = (i - 14) * 4.0f;
-       renderCommands[i].transform.position = glm::vec3(-5.0f + dispersionOffset, 18.0f, -15.0f + (dispersionOffset * 1.5f));
+  // 13: Phobos (fast inner Mars moon)
+  float phobosAngle = _t * phobosSpeed;
+  renderCommands[13].transform.position = marsPos +
+    glm::vec3(glm::cos(phobosAngle) * 0.65f, 0.0f, glm::sin(phobosAngle) * 0.65f);
+  renderCommands[13].transform.rotation = selfSpin;
+
+  // 14: Deimos (slower outer Mars moon)
+  float deimosAngle = _t * deimosSpeed;
+  renderCommands[14].transform.position = marsPos +
+    glm::vec3(glm::cos(deimosAngle) * 1.0f, 0.05f, glm::sin(deimosAngle) * 1.0f);
+  renderCommands[14].transform.rotation = selfSpin;
+
+  // 15: Titan
+  float titanAngle = _t * titanSpeed;
+  renderCommands[15].transform.position = saturnPos +
+    glm::vec3(glm::cos(titanAngle) * 2.8f, 0.0f, glm::sin(titanAngle) * 2.8f);
+  renderCommands[15].transform.rotation = selfSpin;
+
+  // ============================================================
+  // 25. COMET — parametric ellipse (semi-major 22, semi-minor 10)
+  // Tail (triangle long axis = +Y) points away from sun each frame
+  // ============================================================
+  float cometAngle       = _t * cometSpeed;
+  glm::vec3 cometPos     = {22.0f * glm::cos(cometAngle),
+                             3.0f * glm::sin(cometAngle * 0.5f),
+                            10.0f * glm::sin(cometAngle)};
+  renderCommands[25].transform.position = cometPos;
+  {
+    const glm::vec3 up      = {0,1,0};
+    glm::vec3 awayFromSun   = glm::normalize(cometPos);
+    glm::vec3 axis          = glm::cross(up, awayFromSun);
+    float     sinA          = glm::length(axis);
+    if (sinA > 0.001f) {
+      float cosA = glm::clamp(glm::dot(up, awayFromSun), -1.0f, 1.0f);
+      renderCommands[25].transform.rotation =
+        glm::angleAxis(glm::acos(cosA), axis / sinA);
     }
   }
 
-  // (Indices 20 to 219 are distant stars—they remain completely static in the deep universe background environment)
+  // ============================================================
+  // 26-31. METEORS
+  // ============================================================
+  static const glm::vec3 meteorVel[6] = {
+    {-11.0f, -8.0f, 3.5f}, {-13.0f, -9.5f, 5.0f},
+    {-10.0f, -7.5f, 2.0f}, {-14.0f, -8.5f, 6.0f},
+    {-12.0f,-10.0f, 4.5f}, { -9.0f, -7.0f, 3.0f}
+  };
+  static const glm::vec3 meteorReset[6] = {
+    {-18.0f,18.0f, -6.0f}, {-14.0f,22.0f,  9.0f},
+    {-20.0f,19.0f,-13.0f}, { -6.0f,25.0f,  5.0f},
+    {-25.0f,16.0f, 16.0f}, {-10.0f,21.0f, -3.0f}
+  };
+  for (size_t i = 0; i < 6; i++) {
+    renderCommands[26 + i].transform.position += meteorVel[i] * _dt;
+    if (renderCommands[26 + i].transform.position.y < -12.0f)
+      renderCommands[26 + i].transform.position = meteorReset[i];
+  }
+
+  // ============================================================
+  // 32-431. ASTEROID BELT — individual orbital drift
+  // Static arrays seeded to match LoadTestScene's srand(99) sequence
+  // ============================================================
+  static bool  asteroidInit      = false;
+  static float asteroidAngle[400];
+  static float asteroidRadius[400];
+  static float asteroidY[400];
+  static float asteroidSpeed[400];
+
+  if (!asteroidInit) {
+    asteroidInit = true;
+    srand(99);
+    for (int i = 0; i < 400; i++) {
+      asteroidRadius[i] = 13.5f + (rand() % 300) / 100.0f; // matches Load
+      asteroidAngle[i]  = (rand() % 628) / 100.0f;          // matches Load
+      asteroidY[i]      = ((rand() % 100) - 50) / 100.0f;   // matches Load
+      rand(); rand(); rand(); rand();                        // skip: scale r g b
+      // Individual speed — slight variation around asteroid belt average (~0.37)
+      asteroidSpeed[i]  = 0.30f + (rand() % 20) / 100.0f;
+    }
+  }
+
+  for (int i = 0; i < 400; i++) {
+    asteroidAngle[i] += asteroidSpeed[i] * _dt;
+    renderCommands[32 + i].transform.position = {
+      asteroidRadius[i] * glm::cos(asteroidAngle[i]),
+      asteroidY[i],
+      asteroidRadius[i] * glm::sin(asteroidAngle[i])
+    };
+  }
+
+  // ============================================================
+  // CAMERA-DEPENDENT: halo follow + star billboarding + star scale fade
+  // ============================================================
+  if (camera != nullptr) {
+    const glm::vec3 camPos = camera->transform.position;
+    const glm::vec3 up     = {0.0f, 1.0f, 0.0f};
+
+    // Helper: rotate +Y normal to point toward 'dir'
+    auto faceDir = [&](size_t idx, glm::vec3 dir) {
+      float dist = glm::length(dir);
+      if (dist < 0.001f) return;
+      dir /= dist;
+      glm::vec3 axis    = glm::cross(up, dir);
+      float     sinAngle = glm::length(axis);
+      if (sinAngle > 0.0001f) {
+        float cosAngle = glm::clamp(glm::dot(up, dir), -1.0f, 1.0f);
+        renderCommands[idx].transform.rotation =
+          glm::angleAxis(glm::acos(cosAngle), axis / sinAngle);
+      } else if (glm::dot(up, dir) < 0.0f) {
+        renderCommands[idx].transform.rotation =
+          glm::angleAxis(glm::pi<float>(), glm::vec3{1,0,0});
+      }
+    };
+
+    // 16-18: Atmospheric halos — follow planet + face camera
+    const glm::vec3 haloPlanets[3] = {earthPos, jupiterPos, saturnPos};
+    for (size_t i = 0; i < 3; i++) {
+      renderCommands[16 + i].transform.position = haloPlanets[i];
+      faceDir(16 + i, camPos - haloPlanets[i]);
+    }
+
+    // 432-631: Stars — billboard + fade scale with camera distance
+    static float starBaseScale[200] = {};
+    static bool  starScaleInit      = false;
+    if (!starScaleInit) {
+      starScaleInit = true;
+      for (size_t i = 0; i < 200; i++)
+        starBaseScale[i] = renderCommands[432 + i].transform.scale.x;
+    }
+
+    for (size_t i = 0; i < 200; i++) {
+      size_t idx = 432 + i;
+      faceDir(idx, camPos - renderCommands[idx].transform.position);
+
+      // Shrink star quad as camera approaches — prevents giant quads up close
+      float camDist   = glm::length(camPos - renderCommands[idx].transform.position);
+      float fadeScale = glm::clamp(camDist / 25.0f, 0.05f, 1.0f);
+      renderCommands[idx].transform.scale = glm::vec3(starBaseScale[i] * fadeScale);
+    }
+  }
 }
