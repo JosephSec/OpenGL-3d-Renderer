@@ -4,7 +4,9 @@ in vec2 vUV;
 
 out vec4 fragColor;
 
+uniform sampler2D uAlbedoTex;
+
 
 void main() {
-  fragColor = vColor;
+  fragColor = texture(uAlbedoTex, vUV) * vColor;
 }

@@ -21,6 +21,8 @@ namespace Renderer {
     Texture &operator=(Texture &) = delete;
 
 
+    void uploadImage(const void *_pixels, GLenum _format, GLenum _type, int _level);
+
     void bindUnit(GLuint _unit) const noexcept;
     void generateMipmaps() const noexcept;
 

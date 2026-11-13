@@ -33,20 +33,43 @@ namespace Renderer {
       shader->setUniform("uModel", transform.getModelMatrix());
       shader->setUniform("uInstanced", false);
 
+      if(texture != nullptr) {
+        shader->setUniform("uAlbedoTex", 11);
+        texture->bindUnit(11);
+      }
+      else shader->setUniform("uAlbedoTex", 10);
+
       mesh->use();
       mesh->draw(drawMode);
     }
 
-    Mesh *mesh;
-    Shader *shader;
-    Transform transform;
+    Mesh    *mesh    = nullptr;
+    Shader  *shader  = nullptr;
+    Texture *texture = nullptr;
+    Transform transform = Transform();
     GLenum drawMode = GL_TRIANGLES;
   };
 }
 
-static std::vector<Renderer::RenderCommand> renderCommands;
+static Renderer::Texture SFImageToTexture(const std::filesystem::path &_imgFile) {
+  Renderer::Texture tex;
+
+  sf::Image image;
+  if(image.loadFromFile(_imgFile) == false) {
+    std::cout << "[SFImageToTexture ERROR]: file was not found or could not be opened\n";
+    return Renderer::Texture();
+  }
+
+  tex = Renderer::Texture({image.getSize().x,image.getSize().y}, GL_RGBA8, 1);
+  tex.uploadImage(image.getPixelsPtr(), GL_RGBA, GL_UNSIGNED_BYTE, 0);
+
+  return tex;
+}
+
 static std::vector<Renderer::Mesh> meshes;
 static std::map<std::string, Renderer::Shader> shaders;
+static std::map<std::string, Renderer::Texture> textures;
+static std::vector<Renderer::RenderCommand> renderCommands;
 static Renderer::Camera *camera = nullptr;
 static Renderer::Skybox skybox;
 #include <Scenes.inl>
@@ -138,6 +161,9 @@ static void endPost(Renderer::Shader *_shader, Renderer::Camera *_camera, float 
   glEnable(GL_DEPTH_TEST);
 }
 
+static Renderer::Texture whiteTex;
+static Renderer::Texture earthTex;
+
 static bool wireframeMode = false;
 static bool doPost = false;
 static void init_renderer() {
@@ -153,7 +179,12 @@ static void init_renderer() {
   camera->farPlane = 1000;
 
   skybox();
-  skybox.loadFromFolder(System::PATH+"/assets/skyboxs/OvercastSunset");
+  skybox.loadFromFolder(System::PATH+"/assets/textures/skyboxs/OvercastSunset");
+
+  whiteTex = Renderer::Texture({1,1}, GL_RGBA8, 1);
+  std::vector<float> pixels = {1,1,1,1};
+  whiteTex.uploadImage(pixels.data(), GL_RGBA, GL_FLOAT, 0);
+  whiteTex.bindUnit(10);
 
   LoadTestScene();
 }
@@ -306,7 +337,7 @@ int main(int argc, char *argv[]) {
       UI::ToggleButton *newElement; {
         newElement = new UI::ToggleButton(
           _parent != nullptr ? sf::Vector2f{
-            (-((branches - 1) / 2.0f) + _index) * (spacing / std::pow(2.0f, (layers - _depth))), 
+            static_cast<float>(-((branches - 1) / 2.0f) + _index) * (spacing / std::pow(2.0f, (layers - _depth))),
             height 
           } : sf::Vector2f{0.0f, 0.0f},
           {20,20}

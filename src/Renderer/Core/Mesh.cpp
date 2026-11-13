@@ -2,7 +2,7 @@
 using namespace Renderer;
 
 
-static constexpr GLuint INSTANCE_SHADER_LOC = 3;
+static constexpr GLuint INSTANCE_SHADER_LOC = 4;
 static constexpr GLuint INSTANCE_BINDING = 1;
 
 
@@ -63,6 +63,10 @@ void Mesh::operator()() noexcept {
   glVertexArrayAttribFormat(m_vao, 2, 2, GL_FLOAT, GL_FALSE, offsetof(Vertex, uv));
   glVertexArrayAttribBinding(m_vao, 2, 0);
 
+  glEnableVertexArrayAttrib(m_vao, 3);
+  glVertexArrayAttribFormat(m_vao, 3, 3, GL_FLOAT, GL_FALSE, offsetof(Vertex, normal));
+  glVertexArrayAttribBinding(m_vao, 3, 0);
+
 
   glVertexArrayVertexBuffer(m_vao, INSTANCE_BINDING, m_instanceVbo.id(), 0, sizeof(glm::mat4));
   glVertexArrayBindingDivisor(m_vao, INSTANCE_BINDING, 1);
@@ -101,7 +105,7 @@ void Mesh::setInstances(std::vector<glm::mat4> &&_instances, GLenum _usage, bool
   m_instanceVbo.upload(_instances.size() * sizeof(glm::mat4), _instances.data(), _usage);
 
   for(int i = 0; i < 4; i++) {
-    GLuint loc = 3 + i;
+    GLuint loc = INSTANCE_SHADER_LOC + i;
     if(hasInstances) glEnableVertexArrayAttrib(m_vao, loc);
     else             glDisableVertexArrayAttrib(m_vao, loc);
   }
@@ -114,6 +118,6 @@ void Mesh::setInstances(std::vector<Transform> &&_instances, GLenum _usage, bool
   for(size_t i = 0; i < mat4_instances.size(); i++) {
     mat4_instances[i] = _instances[i].getModelMatrix();
   }
-  
+
   setInstances(mat4_instances, _usage, _saveCPUSide);
 }

@@ -97,7 +97,7 @@ void Shader::setUniform(UniformLocation _loc, const sf::Color _clr) const {
 
 Shader::UniformLocation Shader::getUniform(const std::string &_name) const noexcept {
   const auto it = m_uniformLocations.find(_name);
-  return {(it != m_uniformLocations.end())? it->second : -1};
+  return UniformLocation{(it != m_uniformLocations.end())? it->second : -1};
 }
 
 
