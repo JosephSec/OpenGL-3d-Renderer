@@ -11,8 +11,7 @@ sf::Vector2u Core::windowSize = {};
 
 sf::Font Core::font;
 
-RectTransform Core::baseRectTransform;
-std::vector<Element*> Core::elements;
+Square Core::baseElement;
 
 std::vector<Button*> Core::buttons;
 Button *Core::pressedButton = nullptr;
@@ -28,29 +27,29 @@ void Core::init(sf::RenderWindow *_window, const std::filesystem::path &_fontFil
   windowSize = window->getSize();
 
   if(font.openFromFile(_fontFile) == false) {
-    std::cout << "[UI ERROR]: font filed was not found or could not be opened (" << _fontFile.string() << ")\n";
+    std::cout << "[UI ERROR]: font file was not found or could not be opened (" << _fontFile.string() << ")\n";
     return;
   }
-  
-  baseRectTransform.setSize(sf::Vector2f{windowSize});
+
+  baseElement.setColor(sf::Color::Transparent);
+  baseElement.setSize(sf::Vector2f{windowSize});
 }
 
 void Core::update(float _dt) {
   windowSize = window->getSize();
 
-  baseRectTransform.setSize(sf::Vector2f{windowSize});
-
-  for(Element *element : elements) element->update(_dt);
+  baseElement.setSize(sf::Vector2f{windowSize});
+  baseElement.updateNode(_dt);
 }
 
 void Core::draw() {
-  for(Element *element : elements) element->draw();
+  baseElement.drawNode();
 }
 
 void Core::end() {
   window = nullptr;
-
-  for(Element *element : elements) delete element;
+  
+  baseElement.destroyNode();
 
   pressedButton = nullptr;
 }
@@ -59,7 +58,7 @@ void Core::end() {
 void Core::HandleLMBPress(const sf::Vector2i _mousePos) {
   for(int i = static_cast<int>(buttons.size()) - 1; i >= 0; --i) {
     Button *button = buttons[i];
-    if(button->tryPress(_mousePos) == true) {
+    if(button->tryPressNode(_mousePos) == true) {
       pressedButton = button;
       break;
     }
@@ -67,7 +66,7 @@ void Core::HandleLMBPress(const sf::Vector2i _mousePos) {
 }
 void Core::HandleLMBRelease(const sf::Vector2i _mousePos) {
   if(pressedButton != nullptr) {
-    pressedButton->tryRelease(_mousePos);
+    pressedButton->tryReleaseNode(_mousePos);
     pressedButton = nullptr;
   }
 }

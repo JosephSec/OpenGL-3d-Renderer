@@ -20,12 +20,6 @@ namespace UI {
       const sf::Color _fillColor = sf::Color::White
     );
 
-    void update(float _dt) override;
-    void draw() override;
-
-    bool tryPress(const sf::Vector2i _mousePos) noexcept override { return false; }
-    bool tryRelease(const sf::Vector2i _mousePos) noexcept override { return false; }
-
 
     inline void setAutoFit(bool _doAutoFit) noexcept {
       m_autoFit = _doAutoFit;
@@ -83,6 +77,13 @@ namespace UI {
   private:
     sf::Vector2f m_AllignmentFactor() const noexcept;
     void m_FitToRect() noexcept;
+
+    void update(float _dt) override;
+    void draw() override;
+    void destroy() override;
+
+    bool tryPress(const sf::Vector2i _mousePos) noexcept override { return false; }
+    bool tryRelease(const sf::Vector2i _mousePos) noexcept override { return false; }
 
 
     sf::Text m_text;

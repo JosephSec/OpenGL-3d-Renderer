@@ -11,10 +11,10 @@ RectTransform::RectTransform(
 ) : m_rect(_pos, _siz) {}
 
 void RectTransform::setParent(RectTransform *_parent) noexcept {
-  m_parent = _parent;
+  m_parentRect = _parent;
 }
 RectTransform *RectTransform::getParent() noexcept {
-  return m_parent;
+  return m_parentRect;
 }
 
 
@@ -39,13 +39,13 @@ sf::Vector2f  RectTransform::getLocalSize() const noexcept {
 }
 
 sf::FloatRect RectTransform::getGlobalRect() const noexcept {
-  if(m_parent == nullptr) return m_rect;
+  if(m_parentRect == nullptr) return m_rect;
   return sf::FloatRect{getGlobalPosition(), getGlobalSize()};
 }
 sf::Vector2f  RectTransform::getGlobalPosition() const noexcept {
-  if(m_parent != nullptr) {
-    const sf::Vector2f parentGlobalPosition = m_parent->getGlobalPosition();
-    const sf::Vector2f parentGlobalSize = m_parent->getGlobalSize();
+  if(m_parentRect != nullptr) {
+    const sf::Vector2f parentGlobalPosition = m_parentRect->getGlobalPosition();
+    const sf::Vector2f parentGlobalSize = m_parentRect->getGlobalSize();
 
     switch(m_anchorPosition) {
       case Allignment::TopLeft: {
@@ -123,7 +123,7 @@ sf::Vector2f  RectTransform::getGlobalPosition() const noexcept {
   return m_rect.position;
 }
 sf::Vector2f  RectTransform::getGlobalSize() const noexcept {
-  // if(m_parent == nullptr)
+  // if(m_parentRect == nullptr)
   return m_rect.size;
 }
 

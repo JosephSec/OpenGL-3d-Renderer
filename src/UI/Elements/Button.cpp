@@ -18,6 +18,15 @@ void PushButton::draw() {
   shape.setFillColor(m_color);
   Core::window->draw(shape);
 }
+void PushButton::destroy() {
+  for(int i = 0; i < Core::buttons.size(); i++) {
+    if(Core::buttons[i] != this) continue;
+
+    Core::buttons.erase(Core::buttons.begin() + i);
+  }
+
+  delete this;
+}
 
 bool PushButton::tryPress(const sf::Vector2i _mousePos) noexcept {
   const sf::FloatRect globalRect = getGlobalRect();
@@ -52,6 +61,15 @@ void ToggleButton::draw() {
   shape.setPosition(globalRect.position);
   shape.setFillColor(fillColor);
   Core::window->draw(shape);
+}
+void ToggleButton::destroy() {
+  for(int i = 0; i < Core::buttons.size(); i++) {
+    if(Core::buttons[i] != this) continue;
+
+    Core::buttons.erase(Core::buttons.begin() + i);
+  }
+
+  delete this;
 }
 
 bool ToggleButton::tryPress(const sf::Vector2i _mousePos) noexcept {

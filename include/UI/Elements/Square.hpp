@@ -16,13 +16,6 @@ namespace UI {
       const sf::Color _color = sf::Color::White
     );
 
-    void update(float _dt) override;
-    void draw() override;
-
-    bool tryPress(const sf::Vector2i _mousePos) noexcept override { return false; }
-    bool tryRelease(const sf::Vector2i _mousePos) noexcept override { return false; }
-
-
     void setColor(const sf::Color _color) noexcept {
       m_color = _color;
     }
@@ -33,5 +26,13 @@ namespace UI {
 
   private:
     sf::Color m_color = sf::Color::White;
+    
+
+    void update(float _dt) override;
+    void draw() override;
+    void destroy() override;
+
+    bool tryPress(const sf::Vector2i _mousePos) noexcept override { return false; }
+    bool tryRelease(const sf::Vector2i _mousePos) noexcept override { return false; }
   };
 }

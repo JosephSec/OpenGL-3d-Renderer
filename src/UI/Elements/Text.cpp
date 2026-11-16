@@ -38,6 +38,9 @@ void Text::draw() {
 
   Core::window->draw(m_text);
 }
+void Text::destroy() {
+  delete this;
+}
 
 
 sf::Vector2f Text::m_AllignmentFactor() const noexcept {

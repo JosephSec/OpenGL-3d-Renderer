@@ -64,8 +64,8 @@ namespace UI {
 
 
 
-  private:
-    RectTransform *m_parent = nullptr;
+  protected:
+    RectTransform *m_parentRect = nullptr;
 
     Allignment m_anchorPosition = Allignment::TopLeft;
     SizeMode       m_sizeMode    = SizeMode::Fixed;

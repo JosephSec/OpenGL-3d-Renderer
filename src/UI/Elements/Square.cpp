@@ -21,3 +21,6 @@ void Square::draw() {
   shape.setFillColor(m_color);
   Core::window->draw(shape);
 }
+void Square::destroy() {
+  delete this;
+}

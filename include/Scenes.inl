@@ -83,37 +83,42 @@ static void UpdateMeshShowcase(float _dt) {
 }
 
 static void LoadTestScene() {
+  static constexpr unsigned int RES_A = 40;
+  static constexpr unsigned int RES_B = 30;
+  static constexpr unsigned int RES_C = 20;
+
+
   textures.insert({
     "Earth",
-    SFImageToTexture(System::PATH+"/assets/textures/space/2k_earth_daymap.jpg")
+    SFImageToTexture(System::PATH+"/assets/textures/space/earth_daymap.jpg")
   });
   textures.insert({
     "Earth-Moon",
-    SFImageToTexture(System::PATH+"/assets/textures/space/2k_moon.jpg")
+    SFImageToTexture(System::PATH+"/assets/textures/space/moon.jpg")
   });
   textures.insert({
     "Sun",
-    SFImageToTexture(System::PATH+"/assets/textures/space/2k_sun.jpg")
+    SFImageToTexture(System::PATH+"/assets/textures/space/sun.jpg")
   });
   textures.insert({
     "Mercury",
-    SFImageToTexture(System::PATH+"/assets/textures/space/2k_mercury.jpg")
+    SFImageToTexture(System::PATH+"/assets/textures/space/mercury.jpg")
   });
   textures.insert({
     "Mercury",
-    SFImageToTexture(System::PATH+"/assets/textures/space/2k_mercury.jpg")
+    SFImageToTexture(System::PATH+"/assets/textures/space/mercury.jpg")
   });
   textures.insert({
     "Mars",
-    SFImageToTexture(System::PATH+"/assets/textures/space/2k_mars.jpg")
+    SFImageToTexture(System::PATH+"/assets/textures/space/mars.jpg")
   });
   textures.insert({
     "Jupiter",
-    SFImageToTexture(System::PATH+"/assets/textures/space/2k_jupiter.jpg")
+    SFImageToTexture(System::PATH+"/assets/textures/space/jupiter.jpg")
   });
   textures.insert({
     "Saturn",
-    SFImageToTexture(System::PATH+"/assets/textures/space/2k_saturn.jpg")
+    SFImageToTexture(System::PATH+"/assets/textures/space/saturn.jpg")
   });
 
 
@@ -136,29 +141,29 @@ static void LoadTestScene() {
   // ============================================================
   // 0. SUN — solid UVSphere (scale pulses in UpdateTestScene)
   // ============================================================
-  AddObject(MeshCreator::UVSphere(2.8f, 24, 24), Transform({0,0,0}), "Unlit", "Sun", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(2.8f, RES_A, RES_A), Transform({0,0,0}), "Unlit", "Sun", GL_TRIANGLES);
   SetColor({1,1,1,1});
 
   // ============================================================
   // 1-6. PLANETS — UVSphere
   // ============================================================
   // 1: Mercury — gray, 4.5u
-  AddObject(MeshCreator::UVSphere(0.35f, 10, 10), Transform({4.5f,0,0}), "Unlit", "Mercury", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.35f, RES_B, RES_B), Transform({4.5f,0,0}), "Unlit", "Mercury", GL_TRIANGLES);
   SetColor({1,1,1,1});
   // 2: Venus — pale yellow-orange, 6.5u
-  AddObject(MeshCreator::UVSphere(0.75f, 14, 14), Transform({6.5f,0,0}), "Unlit", "Venus", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.75f, RES_B, RES_B), Transform({6.5f,0,0}), "Unlit", "Venus", GL_TRIANGLES);
   SetColor({1,1,1,1});
   // 3: Earth — blue-white, 9.0u
-  AddObject(MeshCreator::UVSphere(0.85f, 16, 16), Transform({9.0f,0,0}), "Unlit", "Earth", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.85f, RES_B, RES_B), Transform({9.0f,0,0}), "Unlit", "Earth", GL_TRIANGLES);
   SetColor({1,1,1,1});
   // 4: Mars — rust-red, 12.0u
-  AddObject(MeshCreator::UVSphere(0.50f, 12, 12), Transform({12.0f,0,0}), "Unlit", "Mars", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.50f, RES_B, RES_B), Transform({12.0f,0,0}), "Unlit", "Mars", GL_TRIANGLES);
   SetColor({1,1,1,1});
   // 5: Jupiter — warm tan, 18.0u
-  AddObject(MeshCreator::UVSphere(2.00f, 20, 20), Transform({18.0f,0,0}), "Unlit", "Jupiter", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(2.00f, RES_B, RES_B), Transform({18.0f,0,0}), "Unlit", "Jupiter", GL_TRIANGLES);
   SetColor({1,1,1,1});
   // 6: Saturn — golden, 25.0u
-  AddObject(MeshCreator::UVSphere(1.60f, 18, 18), Transform({25.0f,0,0}), "Unlit", "Saturn", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(1.60f, RES_B, RES_B), Transform({25.0f,0,0}), "Unlit", "Saturn", GL_TRIANGLES);
   SetColor({1,1,1,1});
 
   // ============================================================
@@ -175,16 +180,16 @@ static void LoadTestScene() {
   // 12-15. MOONS — UVSphere
   // ============================================================
   // 12: Luna (Earth's moon)
-  AddObject(MeshCreator::UVSphere(0.22f, 10, 10), Transform({10.3f,0,0}), "Unlit", "Earth-Moon", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.22f, RES_C, RES_C), Transform({10.3f,0,0}), "Unlit", "Earth-Moon", GL_TRIANGLES);
   SetColor({1,1,1,1});
   // 13: Phobos (Mars inner moon — fast)
-  AddObject(MeshCreator::UVSphere(0.08f, 8, 8), Transform({12.6f,0,0}), "Unlit", "None", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.08f, RES_C, RES_C), Transform({12.6f,0,0}), "Unlit", "None", GL_TRIANGLES);
   SetColor({0.55f, 0.38f, 0.30f, 1.0f});
   // 14: Deimos (Mars outer moon — slower)
-  AddObject(MeshCreator::UVSphere(0.06f, 7, 7), Transform({12.95f,0,0}), "Unlit", "None", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.06f, RES_C, RES_C), Transform({12.95f,0,0}), "Unlit", "None", GL_TRIANGLES);
   SetColor({0.50f, 0.35f, 0.28f, 1.0f});
   // 15: Titan (Saturn's large moon — hazy orange)
-  AddObject(MeshCreator::UVSphere(0.30f, 12, 12), Transform({27.5f,0,0}), "Unlit", "None", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.30f, RES_C, RES_C), Transform({27.5f,0,0}), "Unlit", "None", GL_TRIANGLES);
   SetColor({0.90f, 0.68f, 0.35f, 1.0f});
 
   // ============================================================
@@ -289,7 +294,6 @@ static void LoadTestScene() {
     SetColor(starColor);
   }
 }
-
 static void UpdateTestScene(float _dt) {
   static float _t = 0;
   _t += _dt;

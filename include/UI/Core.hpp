@@ -11,6 +11,7 @@
 #include <UI/Core/RectTransform.hpp>
 #include <UI/Core/Element.hpp>
 #include <UI/Elements/Button.hpp>
+#include <UI/Elements/Square.hpp>
 
 
 namespace UI {
@@ -21,8 +22,7 @@ namespace UI {
 
     static sf::Font font;
 
-    static RectTransform baseRectTransform;
-    static std::vector<Element*> elements;
+    static Square baseElement;
 
     static std::vector<Button*> buttons;
     static Button *pressedButton;
@@ -35,6 +35,14 @@ namespace UI {
     static void draw();
 
     static void end();
+
+
+    template <typename T, typename... Args>
+    static T *CreateButton(Args&&... args) {
+      T *newButton = new T(std::forward<Args>(args)...);
+      buttons.push_back(newButton);
+      return newButton;
+    }
 
 
     static void HandleLMBPress(const sf::Vector2i _mousePos);

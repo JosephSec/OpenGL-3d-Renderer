@@ -76,7 +76,7 @@ static Renderer::Skybox skybox;
 
 
 static bool s_borderless = false;
-void toggleBorderlessFullscreen(sf::RenderWindow &w) {
+void ToggleBorderlessFullscreen(sf::RenderWindow &w) {
   static LONG_PTR prevStyle = 0;
   static RECT     prevRect{};
 
@@ -177,6 +177,7 @@ static void init_renderer() {
 
   camera = new Renderer::Camera();
   camera->farPlane = 1000;
+  camera->fov = 45;
 
   skybox();
   skybox.loadFromFolder(System::PATH+"/assets/textures/skyboxs/OvercastSunset");
@@ -197,37 +198,22 @@ static void init_ui() {
   UI::Core::init(Renderer::Core::window, System::PATH+"/assets/Roboto.ttf");
 
 
-  UI::ToggleButton *windowActiveButton; {
-    windowActiveButton = new UI::ToggleButton({10,30}, {20,20}, sf::Color::Green, sf::Color::Red);
-    windowActiveButton->setParent(&UI::Core::baseRectTransform);
-    windowActiveButton->setAnchorPosition(UI::Allignment::TopLeft);
-    windowActiveButton->attachState(&windowActive);
-    windowActiveButton->setPressEvent([](UI::Button *b) -> bool {
-
-      return true;
-    });
-    windowActiveButton->setReleaseEvent([](UI::Button *b) -> bool { return true; });
-
-    UI::Core::elements.push_back(windowActiveButton);
-    UI::Core::buttons.push_back(windowActiveButton);
-  }
-
-
   UI::Square *windowSquare; {
     windowSquare = new UI::Square({25,25}, {200,300}, {50,50,50,255});
-    windowSquare->setParent(&UI::Core::baseRectTransform);
-
-    UI::Core::elements.push_back(windowSquare);
+    windowSquare->setParent(&UI::Core::baseElement);
   }
 
   UI::PushButton *titleBarButton; {
-    titleBarButton = new UI::PushButton({0,5}, {190,15}, {100,100,100,255});
+    titleBarButton = UI::Core::CreateButton<UI::PushButton>(sf::Vector2f{0,5}, sf::Vector2f{190,15}, sf::Color{100,100,100,255});
     titleBarButton->setParent(windowSquare);
     titleBarButton->setAnchorPosition(UI::Allignment::TopMiddle);
     titleBarButton->setPressEvent([&](UI::Button *b) -> bool {
-      std::cout << "Title Bar Pressed\n";
-      grabbedWindow = b->getParent();
+      // std::cout << "Title Bar Pressed\n";
+      std::cout << "Title Bar Pressed ";
+      grabbedWindow = b->getParentRect();
+      std::cout << "A ";
       windowGrabOffset = grabbedWindow->getLocalPosition() - sf::Vector2f{User::Cursor::position.x, User::Cursor::position.y};
+      std::cout << "complete \n";
       return true;
     });
     titleBarButton->setReleaseEvent([&](UI::Button *b) -> bool {
@@ -235,9 +221,6 @@ static void init_ui() {
       grabbedWindow = nullptr;
       return true;
     });
-
-    UI::Core::elements.push_back(titleBarButton);
-    UI::Core::buttons.push_back(titleBarButton);
   }
 
   UI::Text *wireframeText; {
@@ -245,8 +228,6 @@ static void init_ui() {
     wireframeText->setAutoFit(false);
     wireframeText->setCharacterSize(17);
     wireframeText->setParent(windowSquare);
-
-    UI::Core::elements.push_back(wireframeText);
   }
   UI::ToggleButton *wireframeButton; {
     wireframeButton = new UI::ToggleButton({10,30}, {20,20}, sf::Color::Green, sf::Color::Red);
@@ -262,7 +243,6 @@ static void init_ui() {
       return true;
     });
 
-    UI::Core::elements.push_back(wireframeButton);
     UI::Core::buttons.push_back(wireframeButton);
   }
 
@@ -271,8 +251,6 @@ static void init_ui() {
     postProcessText->setAutoFit(false);
     postProcessText->setCharacterSize(17);
     postProcessText->setParent(windowSquare);
-
-    UI::Core::elements.push_back(postProcessText);
   }
   UI::ToggleButton *postProcessButton; {
     postProcessButton = new UI::ToggleButton({10,60}, {20,20}, sf::Color::Green, sf::Color::Red);
@@ -288,85 +266,56 @@ static void init_ui() {
       return true;
     });
 
-    UI::Core::elements.push_back(postProcessButton);
     UI::Core::buttons.push_back(postProcessButton);
+  }
+
+
+  UI::ToggleButton *windowActiveButton; {
+    windowActiveButton = new UI::ToggleButton({10,30}, {20,20}, sf::Color::Green, sf::Color::Red);
+    windowActiveButton->setParent(&UI::Core::baseElement);
+    windowActiveButton->setAnchorPosition(UI::Allignment::TopLeft);
+    windowActiveButton->attachState(&windowSquare->active);
+    windowActiveButton->setPressEvent([](UI::Button *b) -> bool {
+      return true;
+    });
+    windowActiveButton->setReleaseEvent([](UI::Button *b) -> bool { return true; });
+
+    UI::Core::buttons.push_back(windowActiveButton);
   }
 }
 
 
+static bool paused = false;
+static int speed = 100; //percentage
 int main(int argc, char *argv[]) {
   System::init();
   init_renderer();
   init_ui();
 
-  static int layers = 2;
-  static int branches = 2;
-  static float spacing = 120;
-  static float height = 60;
 
-  struct Node {
-    bool active = true;
-    UI::Element *element = nullptr;
-    std::vector<Node*> children;
+  if constexpr(false) { //Flip Images Horizontaly
+    const std::vector<std::filesystem::path> files = {
+      System::PATH+"/assets/textures/space/earth_daymap.jpg",
+      System::PATH+"/assets/textures/space/moon.jpg",
+      System::PATH+"/assets/textures/space/sun.jpg",
+      System::PATH+"/assets/textures/space/mercury.jpg",
+      System::PATH+"/assets/textures/space/mercury.jpg",
+      System::PATH+"/assets/textures/space/mars.jpg",
+      System::PATH+"/assets/textures/space/jupiter.jpg",
+      System::PATH+"/assets/textures/space/saturn.jpg"
+    };
 
-    void draw() {
-      if(element == nullptr) return;
-
-      if(active == true) {
-        for(Node* child : children) child->draw();        
+    for(const auto file : files) {
+      sf::Image image;
+      if(image.loadFromFile(file) == false) {
+        std::cout << "Failed (" << file.string() << ")\n";
+        continue;
       }
 
-      element->draw();
+      image.flipHorizontally();
+      image.saveToFile(file);
     }
-
-    bool tryPress(const sf::Vector2i _mousePos) {
-      if(element == nullptr) return false;
-
-      if(active == true) {
-        const int childCount = children.size();
-
-        for(int i = childCount - 1; i >= 0; i--) {
-          if(children[i]->tryPress(_mousePos) == true) return true;
-        }
-      }
-
-      return element->tryPress(_mousePos);
-    }
-
-    void build(int _depth, Node *_parent, int _index = 0) {
-      UI::ToggleButton *newElement; {
-        newElement = new UI::ToggleButton(
-          _parent != nullptr ? sf::Vector2f{
-            static_cast<float>(-((branches - 1) / 2.0f) + _index) * (spacing / std::pow(2.0f, (layers - _depth))),
-            height 
-          } : sf::Vector2f{0.0f, 0.0f},
-          {20,20}
-        );
-        newElement->setParent(_parent != nullptr? _parent->element : &UI::Core::baseRectTransform);
-        newElement->setAnchorPosition(UI::Allignment::Center);
-        newElement->attachState(&active);
-        newElement->setPressEvent([this](UI::Button* b) -> bool {
-          std::cout << "Node was pressed\n";
-          active = !active;
-          return true;
-        });
-
-        element = newElement;
-      }
-
-      if(_depth == 0) return;
-
-      children.resize(branches);
-
-      for(int i = 0; i < children.size(); i++) {
-        children[i] = new Node();
-        children[i]->build(_depth - 1, this, i);
-      }
-    }
-  };
-
-  Node baseNode;
-  // baseNode.build(layers, nullptr, 0);
+  } //Flip Images Horizontaly
 
 
   while(Renderer::Core::window->isOpen()) {
@@ -387,14 +336,20 @@ int main(int argc, char *argv[]) {
           glPolygonMode(GL_FRONT_AND_BACK, wireframeMode? GL_LINE : GL_FILL);
         }
         else if(keyPressed->code == sf::Keyboard::Key::F2) doPost = !doPost;
+        else if(keyPressed->code == sf::Keyboard::Key::F3) paused = !paused;
         
-        else if(keyPressed->code == sf::Keyboard::Key::F11) toggleBorderlessFullscreen(*Renderer::Core::window);
+        else if(keyPressed->code == sf::Keyboard::Key::F11) ToggleBorderlessFullscreen(*Renderer::Core::window);
       }
       else if(const auto *mouseButtonPressed = event.getIf<sf::Event::MouseButtonPressed>()) {
         User::HandleMouseButtonPressed(mouseButtonPressed);
-        baseNode.tryPress(mouseButtonPressed->position);
       }
       else if(const auto *mouseButtonReleased = event.getIf<sf::Event::MouseButtonReleased>()) User::HandleMouseButtonReleased(mouseButtonReleased);
+      else if(const auto *mouseWheelScroll = event.getIf<sf::Event::MouseWheelScrolled>()) {
+        if(sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space)) {
+          speed += mouseWheelScroll->delta;
+          speed = std::clamp(speed, 0, 200);
+        }
+      }
     }
 
     static float t = 0;
@@ -405,9 +360,9 @@ int main(int argc, char *argv[]) {
 
       User::Cursor::lockState = User::CursorLockMode::None;
       if(sf::Mouse::isButtonPressed(sf::Mouse::Button::Right) && Renderer::Core::window->hasFocus()) { //Camera Control
-        static constexpr float slowModeSpeed = 5;
+        static constexpr float slowModeSpeed = 1;
         static constexpr float defaultModeSpeed = 25;
-        static constexpr float fastModeSpeed = 50;
+        static constexpr float fastModeSpeed = 40;
 
         User::Cursor::lockState = User::CursorLockMode::Locked;
 
@@ -464,9 +419,8 @@ int main(int argc, char *argv[]) {
       User::update();
       UI::Core::update(System::deltaTime);
 
-      UpdateTestScene(System::deltaTime);
+      if(paused == false) UpdateTestScene(System::deltaTime * (speed / 100.0f));
     } //Update
-
     { //Render
       Renderer::Core::clear();
 
@@ -506,10 +460,7 @@ int main(int argc, char *argv[]) {
           Renderer::Core::window->pushGLStates();
         } //GL Init
 
-
         UI::Core::draw();
-
-        baseNode.draw();
 
         Renderer::Core::window->popGLStates();
       } //UI
