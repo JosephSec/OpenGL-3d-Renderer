@@ -22,14 +22,16 @@ namespace UI {
     inline void setPressEvent(const std::function<bool(Button*)> _event) noexcept {
       m_pressEvent = _event;
     }
-    inline void setReleaseEvent(const std::function<bool(Button*)> _event) noexcept {
+    inline void setReleaseEvent(const std::function<bool(Button*)> _event, bool _releaseWithMouse = true) noexcept {
       m_releaseEvent = _event;
+      m_releaseWithMouse = _releaseWithMouse;
     }
 
 
   protected:
     std::function<bool(Button*)> m_pressEvent = [](Button*) -> bool { return true; };
     std::function<bool(Button*)> m_releaseEvent = [](Button*) -> bool { return true; };
+    bool m_releaseWithMouse = true;
 
 
     virtual void update(float _dt) override = 0;

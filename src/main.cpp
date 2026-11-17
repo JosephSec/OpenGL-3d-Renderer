@@ -31,23 +31,33 @@ namespace Renderer {
 
       shader->use();
       shader->setUniform("uModel", transform.getModelMatrix());
-      shader->setUniform("uInstanced", false);
+      shader->setUniform("uInstanced", mesh->getIsInstanced());
 
-      if(texture != nullptr) {
+      if(albedoTex != nullptr) {
         shader->setUniform("uAlbedoTex", 11);
-        texture->bindUnit(11);
+        albedoTex->bindUnit(11);
       }
       else shader->setUniform("uAlbedoTex", 10);
+
+      if(normalTex != nullptr) {
+        shader->setUniform("uNormalTex", 12);
+        normalTex->bindUnit(12);
+      }
+      else shader->setUniform("uNormalTex", 10);
+
+      cullBackFace? glEnable(GL_CULL_FACE) : glDisable(GL_CULL_FACE);
 
       mesh->use();
       mesh->draw(drawMode);
     }
 
-    Mesh    *mesh    = nullptr;
-    Shader  *shader  = nullptr;
-    Texture *texture = nullptr;
+    Mesh    *mesh      = nullptr;
+    Shader  *shader    = nullptr;
+    Texture *albedoTex = nullptr;
+    Texture *normalTex = nullptr;
     Transform transform = Transform();
     GLenum drawMode = GL_TRIANGLES;
+    bool cullBackFace = true;
   };
 }
 
@@ -72,7 +82,15 @@ static std::map<std::string, Renderer::Texture> textures;
 static std::vector<Renderer::RenderCommand> renderCommands;
 static Renderer::Camera *camera = nullptr;
 static Renderer::Skybox skybox;
+
+static bool paused = false;
+static int speed = 100; //percentage
 #include <Scenes.inl>
+
+static void ExecuteRenderCommands() {
+  for(const Renderer::RenderCommand &cmd : renderCommands) cmd.draw();
+  glEnable(GL_CULL_FACE);
+}
 
 
 static bool s_borderless = false;
@@ -177,7 +195,7 @@ static void init_renderer() {
 
   camera = new Renderer::Camera();
   camera->farPlane = 1000;
-  camera->fov = 45;
+  camera->fov = 90;
 
   skybox();
   skybox.loadFromFolder(System::PATH+"/assets/textures/skyboxs/OvercastSunset");
@@ -187,7 +205,7 @@ static void init_renderer() {
   whiteTex.uploadImage(pixels.data(), GL_RGBA, GL_FLOAT, 0);
   whiteTex.bindUnit(10);
 
-  LoadTestScene();
+  LoadMeshShowcase();
 }
 
 
@@ -208,19 +226,20 @@ static void init_ui() {
     titleBarButton->setParent(windowSquare);
     titleBarButton->setAnchorPosition(UI::Allignment::TopMiddle);
     titleBarButton->setPressEvent([&](UI::Button *b) -> bool {
-      // std::cout << "Title Bar Pressed\n";
-      std::cout << "Title Bar Pressed ";
+      std::cout << "Title Bar Pressed\n";
+
       grabbedWindow = b->getParentRect();
-      std::cout << "A ";
-      windowGrabOffset = grabbedWindow->getLocalPosition() - sf::Vector2f{User::Cursor::position.x, User::Cursor::position.y};
-      std::cout << "complete \n";
+      windowGrabOffset = grabbedWindow->getLocalPosition() - sf::Vector2f{
+        static_cast<float>(User::Cursor::position.x),
+        static_cast<float>(User::Cursor::position.y)
+      };
       return true;
     });
     titleBarButton->setReleaseEvent([&](UI::Button *b) -> bool {
       std::cout << "Title Bar Released\n";
       grabbedWindow = nullptr;
       return true;
-    });
+    }, false);
   }
 
   UI::Text *wireframeText; {
@@ -269,6 +288,29 @@ static void init_ui() {
     UI::Core::buttons.push_back(postProcessButton);
   }
 
+  UI::Text *pausedText; {
+    pausedText = new UI::Text(UI::Core::font, {10,90}, {150,15}, "Paused", sf::Color::White);
+    pausedText->setAutoFit(false);
+    pausedText->setCharacterSize(17);
+    pausedText->setParent(windowSquare);
+  }
+  UI::ToggleButton *pausedButton; {
+    pausedButton = new UI::ToggleButton({10,90}, {20,20}, sf::Color::Green, sf::Color::Red);
+    pausedButton->setParent(windowSquare);
+    pausedButton->setAnchorPosition(UI::Allignment::TopRight);
+    pausedButton->attachState(&paused);
+    pausedButton->setPressEvent([&](UI::Button *b) -> bool {
+      std::cout << "Paused Button Pressed\n";
+      return true;
+    });
+    pausedButton->setReleaseEvent([](UI::Button *b) -> bool {
+      std::cout << "Paused Button Released\n";
+      return true;
+    });
+
+    UI::Core::buttons.push_back(pausedButton);
+  }
+
 
   UI::ToggleButton *windowActiveButton; {
     windowActiveButton = new UI::ToggleButton({10,30}, {20,20}, sf::Color::Green, sf::Color::Red);
@@ -285,8 +327,6 @@ static void init_ui() {
 }
 
 
-static bool paused = false;
-static int speed = 100; //percentage
 int main(int argc, char *argv[]) {
   System::init();
   init_renderer();
@@ -295,7 +335,7 @@ int main(int argc, char *argv[]) {
 
   if constexpr(false) { //Flip Images Horizontaly
     const std::vector<std::filesystem::path> files = {
-      System::PATH+"/assets/textures/space/earth_daymap.jpg",
+      System::PATH+"/assets/textures/space/earth/day.jpg",
       System::PATH+"/assets/textures/space/moon.jpg",
       System::PATH+"/assets/textures/space/sun.jpg",
       System::PATH+"/assets/textures/space/mercury.jpg",
@@ -419,7 +459,7 @@ int main(int argc, char *argv[]) {
       User::update();
       UI::Core::update(System::deltaTime);
 
-      if(paused == false) UpdateTestScene(System::deltaTime * (speed / 100.0f));
+      if(paused == false) UpdateMeshShowcase(System::deltaTime * (speed / 100.0f));
     } //Update
     { //Render
       Renderer::Core::clear();
@@ -442,9 +482,9 @@ int main(int argc, char *argv[]) {
         } //GL Init
 
         if(doPost) beginPost();
-        // skybox.draw(&shaders["Skybox"], camera);
+        skybox.draw(&shaders["Skybox"], camera);
 
-        for(const Renderer::RenderCommand &cmd : renderCommands) cmd.draw();
+        ExecuteRenderCommands();
 
         if(doPost) endPost(&shaders["PostProcess"], camera, t);
       } //Scene

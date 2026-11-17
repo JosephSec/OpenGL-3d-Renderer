@@ -11,7 +11,7 @@ namespace Renderer {
   public:
     /// @brief params for mesh creation function
     /// @param _transform default Transform()
-    /// @param _usage default GL_STATIC_DRWA
+    /// @param _usage default GL_STATIC_DRAW
     /// @param _saveCPUSide default true
     struct CreateParams {
     public:

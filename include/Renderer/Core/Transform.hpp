@@ -25,6 +25,7 @@ namespace Renderer {
       const glm::quat _rotation = glm::quat(),
       const glm::vec3 _scale = glm::vec3(1)
     );
+    Transform(const glm::mat4 &_model);
 
     glm::mat4 getModelMatrix() const noexcept;
     glm::mat4 getViewMatrix() const noexcept;

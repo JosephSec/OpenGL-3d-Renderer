@@ -56,6 +56,11 @@ namespace Renderer {
       setIndices(_f(m_indices), GL_DYNAMIC_DRAW, true);
     }
 
+    template <typename F>
+    void editInstances(F &&_f) noexcept {
+      setInstances(_f(m_instances), GL_DYNAMIC_DRAW, true);
+    }
+
 
     void setVertices(std::vector<Vertex> &&_vertices, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept;
     void setIndices(std::vector<Index> &&_indices, GLenum _usage = GL_DYNAMIC_DRAW, bool _saveCPUSide = true) noexcept;

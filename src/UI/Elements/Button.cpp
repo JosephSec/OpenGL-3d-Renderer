@@ -38,7 +38,7 @@ bool PushButton::tryPress(const sf::Vector2i _mousePos) noexcept {
 }
 bool PushButton::tryRelease(const sf::Vector2i _mousePos) noexcept {
   const sf::FloatRect globalRect = getGlobalRect();
-  if(globalRect.contains(sf::Vector2f{_mousePos})) {
+  if(m_releaseWithMouse == false || globalRect.contains(sf::Vector2f{_mousePos})) {
     if(m_releaseEvent) return m_releaseEvent(const_cast<PushButton*>(this));
     return true;
   }
@@ -82,7 +82,7 @@ bool ToggleButton::tryPress(const sf::Vector2i _mousePos) noexcept {
 }
 bool ToggleButton::tryRelease(const sf::Vector2i _mousePos) noexcept {
   const sf::FloatRect globalRect = getGlobalRect();
-  if(globalRect.contains(sf::Vector2f{_mousePos})) {
+  if(m_releaseWithMouse == false || globalRect.contains(sf::Vector2f{_mousePos})) {
     if(m_state != nullptr) setState(!getState());
     if(m_releaseEvent) return m_releaseEvent(this);
     return true;

@@ -7,6 +7,9 @@
 #include <UI/Core/RectTransform.hpp>
 
 
+#include <iostream>
+
+
 namespace UI {
   class UI_API Element : public RectTransform {
   public:
@@ -32,7 +35,7 @@ namespace UI {
       m_parentElement = _parent;
       m_parentElement->children.push_back(this);
 
-      m_parentRect = m_parentElement->m_parentRect;
+      m_parentRect = m_parentElement;
     }
     inline Element *getParent() noexcept {
       return m_parentElement;

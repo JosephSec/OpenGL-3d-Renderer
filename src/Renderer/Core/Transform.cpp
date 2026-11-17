@@ -2,6 +2,7 @@
 using namespace Renderer;
 
 #define GLM_ENABLE_EXPERIMENTAL
+#include <glm/gtx/matrix_decompose.hpp>
 #include <glm/gtx/norm.hpp>
 
 
@@ -24,6 +25,12 @@ Transform::Transform(
   const glm::quat _rotation,
   const glm::vec3 _scale
 ) : position(_pos), rotation(_rotation), scale(_scale) {}
+Transform::Transform(const glm::mat4 &_model) {
+  glm::vec3 skew;
+  glm::vec4 perspective;
+
+  glm::decompose(_model, scale, rotation, position, skew, perspective);
+}
 
 glm::mat4 Transform::getModelMatrix() const noexcept {
   return

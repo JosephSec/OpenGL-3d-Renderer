@@ -21,65 +21,131 @@ static size_t AddObject(
   Renderer::Mesh _mesh,
   const Renderer::Transform &_t,
   const std::string &_shader,
-  const std::string &_texture = "None",
   GLenum _drawMode = GL_TRIANGLES
 ) {
   meshes.push_back(std::move(_mesh));
-  Renderer::Texture *texPtr = (_texture == "None")? nullptr : &textures[_texture];
-
-  renderCommands.push_back({&meshes.back(), &shaders[_shader], texPtr, _t, _drawMode});
+  renderCommands.push_back({&meshes.back(), &shaders[_shader], nullptr, nullptr, _t, _drawMode});
   return renderCommands.size() - 1;
 }
 static void SetColor(const glm::vec4 _color) {
   MeshCreator::SetMeshColor(meshes.back(), _color);
 }
+static void SetAlbedoTex(const std::string &_texture) {
+  Renderer::Texture *texPtr = (_texture == "None")? nullptr : &textures[_texture];
+  renderCommands.back().albedoTex = texPtr;
+}
+static void SetNormalTex(const std::string &_texture) {
+  Renderer::Texture *texPtr = (_texture == "None")? nullptr : &textures[_texture];
+  renderCommands.back().normalTex = texPtr;
+}
+static void SetCullBackFace(bool _doCulling) {
+  renderCommands.back().cullBackFace = _doCulling;
+}
 
 
 static void LoadMeshShowcase() {
-  ReserveScene(9);
+  //Ground | 3D | 2D | Gizmos | Test | Total
+  //1      | 3  | 3  | 3      | 1    | 11
+  
+  ReserveScene(11);
 
-  //Ground
-  AddObject(MeshCreator::Quad(), Transform({0,-1,0}, glm::quat(), {20,1,20}), "Unlit", "None", GL_TRIANGLES);
+
+  //Ground (1)
+  AddObject(MeshCreator::Quad(), Transform({0,-1,0}, glm::quat(), {20,1,20}), "Unlit", GL_TRIANGLES);
   SetColor({.05,.05,.05,1});
-  //Ground
+  //Ground (1)
   
-  //3D
-  AddObject(MeshCreator::Cube(), Transform({-1.5f,0,0}), "Unlit", "None", GL_TRIANGLES);
-  SetColor({1,0,0,1});
-  
-  AddObject(MeshCreator::Cylinder(), Transform({-1.5f,0,-1.5f}), "Unlit", "None", GL_TRIANGLES);
-  SetColor({0,1,0,1});
-  //3D
-  
-  //2D
-  AddObject(MeshCreator::Quad(), Transform({0,0,0}), "Unlit", "None", GL_TRIANGLES);
-  SetColor({1,0,0,1});
-  
-  AddObject(MeshCreator::Circle(), Transform({0,0,-1.5f}), "Unlit", "None", GL_TRIANGLES);
-  SetColor({0,1,0,1});
-  
-  AddObject(MeshCreator::Triangle(), Transform({0,0,-3}), "Unlit", "None", GL_TRIANGLES);
-  SetColor({0,0,1,1});
-  //2D
-  
-  //Gizmos
-  AddObject(MeshCreator::WireCube(), Transform({1.5f,0,0}), "Unlit", "None", GL_LINES);
-  SetColor({1,0,0,1});
+  { //3D (3)
+    AddObject(MeshCreator::Cube(), Transform({-1.5f,0,0}), "Unlit", GL_TRIANGLES);
+    SetColor({1,0,0,1});
+    
+    AddObject(MeshCreator::Cylinder(), Transform({-1.5f,0,-1.5f}), "Unlit", GL_TRIANGLES);
+    SetColor({0,1,0,1});
+    
+    AddObject(MeshCreator::UVSphere(), Transform({-1.5f,0,-3}), "Unlit", GL_TRIANGLES);
+    SetColor({0,0,1,1});
+  } //3D (3)
+  { //2D (3)
+    AddObject(MeshCreator::Quad(), Transform({0,0,0}), "Unlit", GL_TRIANGLES);
+    SetColor({1,0,0,1});
+    
+    AddObject(MeshCreator::Circle(), Transform({0,0,-1.5f}), "Unlit", GL_TRIANGLES);
+    SetColor({0,1,0,1});
+    
+    AddObject(MeshCreator::Triangle(), Transform({0,0,-3}), "Unlit", GL_TRIANGLES);
+    SetColor({0,0,1,1});
+  } //2D (3)
+  { //Gizmos (3)
+    AddObject(MeshCreator::WireCube(), Transform({1.5f,0,0}), "Unlit", GL_LINES);
+    SetColor({1,0,0,1});
 
-  AddObject(MeshCreator::WireCircle(), Transform({1.5f,0,-1.5f}), "Unlit", "None", GL_LINES);
-  SetColor({0,1,0,1});
+    AddObject(MeshCreator::WireCircle(), Transform({1.5f,0,-1.5f}), "Unlit", GL_LINES);
+    SetColor({0,1,0,1});
 
-  AddObject(MeshCreator::WireSphere(), Transform({1.5f,0,-3}), "Unlit", "None", GL_LINES);
-  SetColor({0,0,1,1});
-  //Gizmos
+    AddObject(MeshCreator::WireSphere(), Transform({1.5f,0,-3}), "Unlit", GL_LINES);
+    SetColor({0,0,1,1});
+  } //Gizmos (3)
+
+  { //Test (1)
+    Renderer::Mesh blade; {
+      blade();
+
+      static constexpr uint8_t segments = 3;
+      static constexpr float width = .2f;
+      static constexpr float halfWidth = width / 2.0f;
+
+      std::vector<Renderer::Mesh::Vertex> vertices;
+      vertices.push_back(Renderer::Mesh::Vertex{{0,1,0}});
+      for(int i = 1; i < segments + 1; i++) {
+        const float h = 1 - i * (1 / static_cast<float>(segments));
+
+        vertices.push_back(Renderer::Mesh::Vertex{{ halfWidth, h, 0}});
+        vertices.push_back(Renderer::Mesh::Vertex{{-halfWidth, h, 0}});
+      }
+      blade.setVertices(vertices);
+
+      blade.setIndices({
+        0,1,2,
+
+        2,1,3, 2,3,4,
+        4,3,5, 4,5,6
+      });
+
+      std::vector<glm::mat4> instances;
+      static const unsigned int size = 10;
+      static const glm::vec3 start = {-5, 0, -5};
+
+      for(int x = 0; x < size; x++) {
+        for(int y = 0; y < size; y++) {
+          instances.push_back(Transform(start + glm::vec3{x,0,y}).getModelMatrix());
+        }
+      }
+
+      blade.setInstances(instances);
+    }
+    AddObject(std::move(blade), Transform({-5, 0,-5}), "Unlit", GL_TRIANGLES);
+    SetCullBackFace(false);
+    SetColor({0,1,0,1});
+  } //Test (1)
 }
 static void UpdateMeshShowcase(float _dt) {
   static float _t = 0;
   _t += _dt;
 
+  const float angle = glm::radians(90 * _t);
+  const glm::vec3 axis = glm::vec3{0,1,0};
   for(size_t i = 1; i < renderCommands.size(); i++) {
-    renderCommands[i].transform.rotation = glm::angleAxis(glm::radians(90 * _t), glm::vec3{0,1,0});
+    renderCommands[i].transform.rotation = glm::angleAxis(angle, axis);
   }
+
+  renderCommands.back().mesh->editInstances([&](auto instances) {
+    for(glm::mat4 &instance : instances) {
+      Transform t = Transform(instance);
+      t.rotation = glm::angleAxis(angle, axis);
+      instance = t.getModelMatrix();
+    }
+    return instances;
+  });
 }
 
 static void LoadTestScene() {
@@ -88,38 +154,44 @@ static void LoadTestScene() {
   static constexpr unsigned int RES_C = 20;
 
 
-  textures.insert({
-    "Earth",
-    SFImageToTexture(System::PATH+"/assets/textures/space/earth_daymap.jpg")
-  });
-  textures.insert({
-    "Earth-Moon",
-    SFImageToTexture(System::PATH+"/assets/textures/space/moon.jpg")
-  });
-  textures.insert({
-    "Sun",
-    SFImageToTexture(System::PATH+"/assets/textures/space/sun.jpg")
-  });
-  textures.insert({
-    "Mercury",
-    SFImageToTexture(System::PATH+"/assets/textures/space/mercury.jpg")
-  });
-  textures.insert({
-    "Mercury",
-    SFImageToTexture(System::PATH+"/assets/textures/space/mercury.jpg")
-  });
-  textures.insert({
-    "Mars",
-    SFImageToTexture(System::PATH+"/assets/textures/space/mars.jpg")
-  });
-  textures.insert({
-    "Jupiter",
-    SFImageToTexture(System::PATH+"/assets/textures/space/jupiter.jpg")
-  });
-  textures.insert({
-    "Saturn",
-    SFImageToTexture(System::PATH+"/assets/textures/space/saturn.jpg")
-  });
+  { //Load Textures
+    textures.insert({
+      "Earth-Day",
+      SFImageToTexture(System::PATH+"/assets/textures/space/earth/day.jpg")
+    });
+    textures.insert({
+      "Earth-Normal",
+      SFImageToTexture(System::PATH+"/assets/textures/space/earth/normal.jpg")
+    });
+    textures.insert({
+      "Earth-Moon",
+      SFImageToTexture(System::PATH+"/assets/textures/space/moon.jpg")
+    });
+    textures.insert({
+      "Sun",
+      SFImageToTexture(System::PATH+"/assets/textures/space/sun.jpg")
+    });
+    textures.insert({
+      "Mercury",
+      SFImageToTexture(System::PATH+"/assets/textures/space/mercury.jpg")
+    });
+    textures.insert({
+      "Mercury",
+      SFImageToTexture(System::PATH+"/assets/textures/space/mercury.jpg")
+    });
+    textures.insert({
+      "Mars",
+      SFImageToTexture(System::PATH+"/assets/textures/space/mars.jpg")
+    });
+    textures.insert({
+      "Jupiter",
+      SFImageToTexture(System::PATH+"/assets/textures/space/jupiter.jpg")
+    });
+    textures.insert({
+      "Saturn",
+      SFImageToTexture(System::PATH+"/assets/textures/space/saturn.jpg")
+    });
+  } //Load Textures
 
 
   // Object breakdown:
@@ -127,7 +199,7 @@ static void LoadTestScene() {
   // 6   Planets: Mercury/Venus/Earth/Mars/Jupiter/Saturn (UVSphere)
   // 5   Saturn rings gradient (WireCircle × 5)
   // 4   Moons: Luna/Phobos/Deimos/Titan (UVSphere)
-  // 3   Atmospheric halos: Earth/Jupiter/Saturn (WireCircle, billboarded)
+  //remove // 3   Atmospheric halos: Earth/Jupiter/Saturn (WireCircle, billboarded)
   // 6   Orbit tracks (WireCircle × 6)
   // 1   Comet (Triangle, elliptical path)
   // 6   Meteors (Triangle × 6)
@@ -141,55 +213,64 @@ static void LoadTestScene() {
   // ============================================================
   // 0. SUN — solid UVSphere (scale pulses in UpdateTestScene)
   // ============================================================
-  AddObject(MeshCreator::UVSphere(2.8f, RES_A, RES_A), Transform({0,0,0}), "Unlit", "Sun", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(2.8f, RES_A, RES_A), Transform({0,0,0}), "Unlit", GL_TRIANGLES);
+  SetAlbedoTex("Sun");
   SetColor({1,1,1,1});
 
   // ============================================================
   // 1-6. PLANETS — UVSphere
   // ============================================================
   // 1: Mercury — gray, 4.5u
-  AddObject(MeshCreator::UVSphere(0.35f, RES_B, RES_B), Transform({4.5f,0,0}), "Unlit", "Mercury", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.35f, RES_B, RES_B), Transform({4.5f,0,0}), "Unlit", GL_TRIANGLES);
+  SetAlbedoTex("Mercury");
   SetColor({1,1,1,1});
   // 2: Venus — pale yellow-orange, 6.5u
-  AddObject(MeshCreator::UVSphere(0.75f, RES_B, RES_B), Transform({6.5f,0,0}), "Unlit", "Venus", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.75f, RES_B, RES_B), Transform({6.5f,0,0}), "Unlit", GL_TRIANGLES);
+  SetAlbedoTex("Venus");
   SetColor({1,1,1,1});
   // 3: Earth — blue-white, 9.0u
-  AddObject(MeshCreator::UVSphere(0.85f, RES_B, RES_B), Transform({9.0f,0,0}), "Unlit", "Earth", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.85f, RES_B, RES_B), Transform({9.0f,0,0}), "Unlit", GL_TRIANGLES);
+  SetAlbedoTex("Earth-Day");
+  SetNormalTex("Earth-Normal");
   SetColor({1,1,1,1});
   // 4: Mars — rust-red, 12.0u
-  AddObject(MeshCreator::UVSphere(0.50f, RES_B, RES_B), Transform({12.0f,0,0}), "Unlit", "Mars", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.50f, RES_B, RES_B), Transform({12.0f,0,0}), "Unlit",GL_TRIANGLES);
+  SetAlbedoTex( "Mars");
   SetColor({1,1,1,1});
   // 5: Jupiter — warm tan, 18.0u
-  AddObject(MeshCreator::UVSphere(2.00f, RES_B, RES_B), Transform({18.0f,0,0}), "Unlit", "Jupiter", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(2.00f, RES_B, RES_B), Transform({18.0f,0,0}), "Unlit",GL_TRIANGLES);
+  SetAlbedoTex( "Jupiter");
   SetColor({1,1,1,1});
   // 6: Saturn — golden, 25.0u
-  AddObject(MeshCreator::UVSphere(1.60f, RES_B, RES_B), Transform({25.0f,0,0}), "Unlit", "Saturn", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(1.60f, RES_B, RES_B), Transform({25.0f,0,0}), "Unlit",GL_TRIANGLES);
+  SetAlbedoTex( "Saturn");
   SetColor({1,1,1,1});
 
   // ============================================================
   // 7-11. SATURN RINGS — 5-layer gradient (innermost → outermost)
   // Alpha falls off outward to fake Cassini Division density drop
   // ============================================================
-  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(4.0f)), "Unlit", "None", GL_LINES); SetColor({0.90f,0.82f,0.60f,0.85f});
-  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(4.8f)), "Unlit", "None", GL_LINES); SetColor({0.85f,0.75f,0.55f,0.70f});
-  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(5.6f)), "Unlit", "None", GL_LINES); SetColor({0.78f,0.68f,0.48f,0.45f}); // Cassini-ish gap
-  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(6.4f)), "Unlit", "None", GL_LINES); SetColor({0.75f,0.65f,0.45f,0.30f});
-  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(7.6f)), "Unlit", "None", GL_LINES); SetColor({0.70f,0.60f,0.40f,0.12f}); // faint outer
+  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(4.0f)), "Unlit", GL_LINES); SetColor({0.90f,0.82f,0.60f,0.85f});
+  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(4.8f)), "Unlit", GL_LINES); SetColor({0.85f,0.75f,0.55f,0.70f});
+  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(5.6f)), "Unlit", GL_LINES); SetColor({0.78f,0.68f,0.48f,0.45f}); // Cassini-ish gap
+  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(6.4f)), "Unlit", GL_LINES); SetColor({0.75f,0.65f,0.45f,0.30f});
+  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(7.6f)), "Unlit", GL_LINES); SetColor({0.70f,0.60f,0.40f,0.12f}); // faint outer
 
   // ============================================================
   // 12-15. MOONS — UVSphere
   // ============================================================
   // 12: Luna (Earth's moon)
-  AddObject(MeshCreator::UVSphere(0.22f, RES_C, RES_C), Transform({10.3f,0,0}), "Unlit", "Earth-Moon", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.22f, RES_C, RES_C), Transform({10.3f,0,0}), "Unlit", GL_TRIANGLES);
+  SetAlbedoTex("Earth-Moon");
   SetColor({1,1,1,1});
   // 13: Phobos (Mars inner moon — fast)
-  AddObject(MeshCreator::UVSphere(0.08f, RES_C, RES_C), Transform({12.6f,0,0}), "Unlit", "None", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.08f, RES_C, RES_C), Transform({12.6f,0,0}), "Unlit", GL_TRIANGLES);
   SetColor({0.55f, 0.38f, 0.30f, 1.0f});
   // 14: Deimos (Mars outer moon — slower)
-  AddObject(MeshCreator::UVSphere(0.06f, RES_C, RES_C), Transform({12.95f,0,0}), "Unlit", "None", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.06f, RES_C, RES_C), Transform({12.95f,0,0}), "Unlit", GL_TRIANGLES);
   SetColor({0.50f, 0.35f, 0.28f, 1.0f});
   // 15: Titan (Saturn's large moon — hazy orange)
-  AddObject(MeshCreator::UVSphere(0.30f, RES_C, RES_C), Transform({27.5f,0,0}), "Unlit", "None", GL_TRIANGLES);
+  AddObject(MeshCreator::UVSphere(0.30f, RES_C, RES_C), Transform({27.5f,0,0}), "Unlit", GL_TRIANGLES);
   SetColor({0.90f, 0.68f, 0.35f, 1.0f});
 
   // ============================================================
@@ -197,43 +278,43 @@ static void LoadTestScene() {
   // Follow their planet and face the camera each frame
   // ============================================================
   // 16: Earth halo — faint blue
-  AddObject(MeshCreator::WireCircle(), Transform({9.0f,0,0}, flatRotation, glm::vec3(2.4f)), "Unlit", "None", GL_LINES);
+  AddObject(MeshCreator::WireCircle(), Transform({9.0f,0,0}, flatRotation, glm::vec3(2.4f)), "Unlit", GL_LINES);
   SetColor({0.30f, 0.55f, 1.0f, 0.09f});
   // 17: Jupiter halo — faint tan
-  AddObject(MeshCreator::WireCircle(), Transform({18.0f,0,0}, flatRotation, glm::vec3(5.5f)), "Unlit", "None", GL_LINES);
+  AddObject(MeshCreator::WireCircle(), Transform({18.0f,0,0}, flatRotation, glm::vec3(5.5f)), "Unlit", GL_LINES);
   SetColor({0.90f, 0.72f, 0.50f, 0.07f});
   // 18: Saturn halo — faint gold, wide
-  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(8.5f)), "Unlit", "None", GL_LINES);
+  AddObject(MeshCreator::WireCircle(), Transform({25.0f,0,0}, flatRotation, glm::vec3(8.5f)), "Unlit", GL_LINES);
   SetColor({0.88f, 0.78f, 0.52f, 0.06f});
 
   // ============================================================
   // 19-24. ORBIT TRACKS — static, no Update needed
   // ============================================================
-  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3( 4.5f)), "Unlit", "None", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Mercury
-  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3( 6.5f)), "Unlit", "None", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Venus
-  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3( 9.0f)), "Unlit", "None", GL_LINES); SetColor({0.14f,0.17f,0.26f,1.0f}); // Earth (subtle blue)
-  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3(12.0f)), "Unlit", "None", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Mars
-  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3(18.0f)), "Unlit", "None", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Jupiter
-  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3(25.0f)), "Unlit", "None", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Saturn
+  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3( 4.5f)), "Unlit", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Mercury
+  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3( 6.5f)), "Unlit", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Venus
+  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3( 9.0f)), "Unlit", GL_LINES); SetColor({0.14f,0.17f,0.26f,1.0f}); // Earth (subtle blue)
+  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3(12.0f)), "Unlit", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Mars
+  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3(18.0f)), "Unlit", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Jupiter
+  AddObject(MeshCreator::WireCircle(), Transform({0,0,0}, flatRotation, glm::vec3(25.0f)), "Unlit", GL_LINES); SetColor({0.12f,0.12f,0.12f,1.0f}); // Saturn
 
   // ============================================================
   // 25. COMET — elongated Triangle, icy blue-white
   // Orbits on a wide ellipse (semi-major 22, semi-minor 10)
   // Update rotates tail to point away from sun
   // ============================================================
-  AddObject(MeshCreator::Triangle(), Transform({22.0f,2.0f,0.0f}, glm::quat(), {0.12f,2.8f,0.12f}), "Unlit", "None", GL_TRIANGLES);
+  AddObject(MeshCreator::Triangle(), Transform({22.0f,2.0f,0.0f}, glm::quat(), {0.12f,2.8f,0.12f}), "Unlit", GL_TRIANGLES);
   SetColor({0.85f, 0.95f, 1.0f, 0.90f});
 
   // ============================================================
   // 26-31. METEOR SHOWER — 6 Triangles
   // ============================================================
   glm::quat meteorTilt = glm::angleAxis(glm::radians(-40.0f), glm::vec3{0,0,1});
-  AddObject(MeshCreator::Triangle(), Transform({-18.0f, 9.0f,  -6.0f}, meteorTilt, {0.10f,1.3f,0.10f}), "Unlit", "None", GL_TRIANGLES); SetColor({1.0f,0.55f,0.2f,0.85f});
-  AddObject(MeshCreator::Triangle(), Transform({-14.0f,12.0f,   9.0f}, meteorTilt, {0.08f,1.0f,0.08f}), "Unlit", "None", GL_TRIANGLES); SetColor({1.0f,0.80f,0.4f,0.65f});
-  AddObject(MeshCreator::Triangle(), Transform({-20.0f,10.0f, -13.0f}, meteorTilt, {0.12f,1.6f,0.12f}), "Unlit", "None", GL_TRIANGLES); SetColor({1.0f,0.42f,0.3f,0.75f});
-  AddObject(MeshCreator::Triangle(), Transform({ -6.0f,15.0f,   5.0f}, meteorTilt, {0.07f,0.9f,0.07f}), "Unlit", "None", GL_TRIANGLES); SetColor({0.6f,0.85f,1.0f,0.55f});
-  AddObject(MeshCreator::Triangle(), Transform({-25.0f, 7.0f,  16.0f}, meteorTilt, {0.15f,1.9f,0.15f}), "Unlit", "None", GL_TRIANGLES); SetColor({1.0f,0.60f,0.2f,0.90f});
-  AddObject(MeshCreator::Triangle(), Transform({-10.0f,13.0f,  -3.0f}, meteorTilt, {0.10f,1.2f,0.10f}), "Unlit", "None", GL_TRIANGLES); SetColor({1.0f,0.90f,0.6f,0.80f});
+  AddObject(MeshCreator::Triangle(), Transform({-18.0f, 9.0f,  -6.0f}, meteorTilt, {0.10f,1.3f,0.10f}), "Unlit", GL_TRIANGLES); SetColor({1.0f,0.55f,0.2f,0.85f});
+  AddObject(MeshCreator::Triangle(), Transform({-14.0f,12.0f,   9.0f}, meteorTilt, {0.08f,1.0f,0.08f}), "Unlit", GL_TRIANGLES); SetColor({1.0f,0.80f,0.4f,0.65f});
+  AddObject(MeshCreator::Triangle(), Transform({-20.0f,10.0f, -13.0f}, meteorTilt, {0.12f,1.6f,0.12f}), "Unlit", GL_TRIANGLES); SetColor({1.0f,0.42f,0.3f,0.75f});
+  AddObject(MeshCreator::Triangle(), Transform({ -6.0f,15.0f,   5.0f}, meteorTilt, {0.07f,0.9f,0.07f}), "Unlit", GL_TRIANGLES); SetColor({0.6f,0.85f,1.0f,0.55f});
+  AddObject(MeshCreator::Triangle(), Transform({-25.0f, 7.0f,  16.0f}, meteorTilt, {0.15f,1.9f,0.15f}), "Unlit", GL_TRIANGLES); SetColor({1.0f,0.60f,0.2f,0.90f});
+  AddObject(MeshCreator::Triangle(), Transform({-10.0f,13.0f,  -3.0f}, meteorTilt, {0.10f,1.2f,0.10f}), "Unlit", GL_TRIANGLES); SetColor({1.0f,0.90f,0.6f,0.80f});
 
   // ============================================================
   // 32-431. ASTEROID BELT — 400 tiny Triangles
@@ -253,7 +334,7 @@ static void LoadTestScene() {
     float g = 0.38f + (rand() % 15) / 100.0f;
     float b = 0.30f + (rand() % 10) / 100.0f;
 
-    AddObject(MeshCreator::Triangle(), Transform(pos, glm::quat(), glm::vec3(scale)), "Unlit", "None", GL_TRIANGLES);
+    AddObject(MeshCreator::Triangle(), Transform(pos, glm::quat(), glm::vec3(scale)), "Unlit", GL_TRIANGLES);
     SetColor({r, g, b, 1.0f});
   }
 
@@ -287,9 +368,9 @@ static void LoadTestScene() {
     else              starColor = {1.00f, 0.30f, 0.20f, alpha}; // M:   red (10%)
 
     if (i % 2 == 0)
-      AddObject(MeshCreator::Quad(),     Transform(pos, glm::quat(), glm::vec3(scale)), "Unlit", "None", GL_TRIANGLES);
+      AddObject(MeshCreator::Quad(),     Transform(pos, glm::quat(), glm::vec3(scale)), "Unlit", GL_TRIANGLES);
     else
-      AddObject(MeshCreator::Triangle(), Transform(pos, glm::quat(), glm::vec3(scale)), "Unlit", "None", GL_TRIANGLES);
+      AddObject(MeshCreator::Triangle(), Transform(pos, glm::quat(), glm::vec3(scale)), "Unlit", GL_TRIANGLES);
 
     SetColor(starColor);
   }
