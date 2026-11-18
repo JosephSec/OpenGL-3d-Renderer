@@ -52,7 +52,7 @@ static void LoadMeshShowcase() {
 
   //Ground (1)
   AddObject(MeshCreator::Quad(), Transform({0,-1,0}, glm::quat(), {20,1,20}), "Unlit", GL_TRIANGLES);
-  SetColor({.05,.05,.05,1});
+  SetColor({.25f,.18f,.12f, 1});
   //Ground (1)
   
   { //3D (3)
@@ -112,18 +112,22 @@ static void LoadMeshShowcase() {
       });
 
       std::vector<glm::mat4> instances;
-      static const unsigned int size = 10;
-      static const glm::vec3 start = {-5, 0, -5};
 
-      for(int x = 0; x < size; x++) {
-        for(int y = 0; y < size; y++) {
-          instances.push_back(Transform(start + glm::vec3{x,0,y}).getModelMatrix());
+      static constexpr glm::vec2 area = glm::vec2{20,20};
+      static constexpr int density = 5;
+      static const glm::vec3 position = glm::vec3{ 0,-1, 0};
+      static const glm::vec3 start = position + glm::vec3{-area.x, 0,-area.y} * .5f;
+      static const glm::ivec2 bladeVec = glm::ivec2{area} * density;
+
+      for(int x = 0; x < bladeVec.x; x++) {
+        for(int y = 0; y < bladeVec.y; y++) {
+          instances.push_back(Transform(start + glm::vec3{x,0,y} * (1.0f / static_cast<float>(density))).getModelMatrix());
         }
       }
 
       blade.setInstances(instances);
     }
-    AddObject(std::move(blade), Transform({-5, 0,-5}), "Unlit", GL_TRIANGLES);
+    AddObject(std::move(blade), Transform({-5, 0,-5}), "Grass", GL_TRIANGLES);
     SetCullBackFace(false);
     SetColor({0,1,0,1});
   } //Test (1)
@@ -131,6 +135,9 @@ static void LoadMeshShowcase() {
 static void UpdateMeshShowcase(float _dt) {
   static float _t = 0;
   _t += _dt;
+  
+  shaders["Grass"].use();
+  shaders["Grass"].setUniform("uT", _t);
 
   const float angle = glm::radians(90 * _t);
   const glm::vec3 axis = glm::vec3{0,1,0};
@@ -138,14 +145,14 @@ static void UpdateMeshShowcase(float _dt) {
     renderCommands[i].transform.rotation = glm::angleAxis(angle, axis);
   }
 
-  renderCommands.back().mesh->editInstances([&](auto instances) {
-    for(glm::mat4 &instance : instances) {
-      Transform t = Transform(instance);
-      t.rotation = glm::angleAxis(angle, axis);
-      instance = t.getModelMatrix();
-    }
-    return instances;
-  });
+  // renderCommands.back().mesh->editInstances([&](auto instances) {
+  //   for(glm::mat4 &instance : instances) {
+  //     Transform t = Transform(instance);
+  //     t.rotation = glm::angleAxis(angle, axis);
+  //     instance = t.getModelMatrix();
+  //   }
+  //   return instances;
+  // });
 }
 
 static void LoadTestScene() {

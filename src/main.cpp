@@ -190,6 +190,7 @@ static void init_renderer() {
   initPost(Renderer::Core::windowSize);
 
   shaders["Unlit"] = Renderer::Shader("Unlit");
+  shaders["Grass"] = Renderer::Shader("Grass");
   shaders["PostProcess"] = Renderer::Shader("PostProcess");
   shaders["Skybox"] = Renderer::Shader("Skybox");
 
@@ -438,6 +439,10 @@ int main(int argc, char *argv[]) {
         shaders["Unlit"].use();
         shaders["Unlit"].setUniform("uProj", projMat);
         shaders["Unlit"].setUniform("uView", viewMat);
+        
+        shaders["Grass"].use();
+        shaders["Grass"].setUniform("uProj", projMat);
+        shaders["Grass"].setUniform("uView", viewMat);
 
         shaders["PostProcess"].use();
         shaders["PostProcess"].setUniform("uProj", projMat);
