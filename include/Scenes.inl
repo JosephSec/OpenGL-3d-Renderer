@@ -8,7 +8,7 @@ using namespace Renderer;
 // static std::map<std::string, Renderer::Shader> shaders;
 // static std::map<std::string, Renderer::Texture> textures;
 // static std::vector<Renderer::RenderCommand> renderCommands;
-// static Renderer::Camera *camera = nullptr;
+// static Renderer::Camera *camera = nullptr;                                                                           
 // static Renderer::Skybox skybox;
 //before .inl
 
@@ -90,39 +90,60 @@ static void LoadMeshShowcase() {
     Renderer::Mesh blade; {
       blade();
 
-      static constexpr uint8_t segments = 3;
-      static constexpr float width = .2f;
-      static constexpr float halfWidth = width / 2.0f;
+      static constexpr uint8_t segments  = 4;
+      static constexpr float   scale     = 0.1f;
+      static constexpr float   width     = 0.2f;
+      static constexpr float   halfWidth = width / 2.0f;
 
       std::vector<Renderer::Mesh::Vertex> vertices;
-      vertices.push_back(Renderer::Mesh::Vertex{{0,1,0}});
-      for(int i = 1; i < segments + 1; i++) {
-        const float h = 1 - i * (1 / static_cast<float>(segments));
 
-        vertices.push_back(Renderer::Mesh::Vertex{{ halfWidth, h, 0}});
-        vertices.push_back(Renderer::Mesh::Vertex{{-halfWidth, h, 0}});
+      // Tip — single point
+      vertices.push_back(Renderer::Mesh::Vertex{{0.f, scale, 0.f}});
+
+      for(int i = 1; i <= segments; i++) {
+          const float t     = static_cast<float>(i) / static_cast<float>(segments);
+          const float h     = scale * (1.0f - t);        // height: scale → 0
+          const float w     = halfWidth * scale * t;     // taper: 0 at tip → full at base
+          const float curve = t * t * scale * 0.4f;     // subtle forward lean
+
+          vertices.push_back(Renderer::Mesh::Vertex{{ w, h, curve}});
+          vertices.push_back(Renderer::Mesh::Vertex{{-w, h, curve}});
       }
+
       blade.setVertices(vertices);
 
-      blade.setIndices({
-        0,1,2,
+      // Build indices procedurally — tip triangle + one quad per remaining segment pair
+      std::vector<uint32_t> indices;
+      indices.insert(indices.end(), {0u, 1u, 2u});
+      for(int i = 1; i < segments; i++) {
+          const uint32_t r1l = 2 * i - 1;
+          const uint32_t r1r = 2 * i;
+          const uint32_t r2l = 2 * i + 1;
+          const uint32_t r2r = 2 * i + 2;
+          indices.insert(indices.end(), {r1r, r1l, r2l,  r1r, r2l, r2r});
+      }
+      blade.setIndices(indices);
 
-        2,1,3, 2,3,4,
-        4,3,5, 4,5,6
-      });
+      // Random scatter
+      static constexpr glm::vec2 area     = glm::vec2{20, 20};
+      static constexpr int       density  = 50;
+      static const     glm::vec3 position = glm::vec3{0, -1, 0};
+
+      const int count = static_cast<int>(area.x * density * area.y * density);
+
+      std::mt19937 rng(42); // change seed for a different field layout
+      std::uniform_real_distribution<float> distX    (-area.x * 0.5f, area.x * 0.5f);
+      std::uniform_real_distribution<float> distZ    (-area.y * 0.5f, area.y * 0.5f);
+      std::uniform_real_distribution<float> distAngle(0.f, glm::two_pi<float>());
 
       std::vector<glm::mat4> instances;
+      instances.reserve(count);
 
-      static constexpr glm::vec2 area = glm::vec2{20,20};
-      static constexpr int density = 5;
-      static const glm::vec3 position = glm::vec3{ 0,-1, 0};
-      static const glm::vec3 start = position + glm::vec3{-area.x, 0,-area.y} * .5f;
-      static const glm::ivec2 bladeVec = glm::ivec2{area} * density;
-
-      for(int x = 0; x < bladeVec.x; x++) {
-        for(int y = 0; y < bladeVec.y; y++) {
-          instances.push_back(Transform(start + glm::vec3{x,0,y} * (1.0f / static_cast<float>(density))).getModelMatrix());
-        }
+      for(int i = 0; i < count; i++) {
+          instances.push_back(Transform(
+              position + glm::vec3{distX(rng), 0.f, distZ(rng)},
+              glm::angleAxis(distAngle(rng), glm::vec3{0, 1, 0})
+          ).getModelMatrix());
       }
 
       blade.setInstances(instances);

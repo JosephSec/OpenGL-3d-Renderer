@@ -16,25 +16,42 @@ uniform mat4 uView;
 uniform mat4 uModel;
 uniform bool uInstanced;
 
+uniform float uScale;
 uniform float uT;
 
 
 void main() {
-  vec4 topColor = vec4(.3,.5,.2,1);
-  vec4 bottomColor = vec4(.5,.4,.3,1);
+  vec4 topColor    = vec4(.3, .5, .2, 1);
+  vec4 bottomColor = vec4(.5, .4, .3, 1);
 
-  vColor = topColor + (bottomColor - topColor) * (1 - aPosition.y);
-  vUV = aUV;
+  vColor = topColor + (bottomColor - topColor) * (uScale - aPosition.y);
+  vUV    = aUV;
 
-  mat4 model = uInstanced? aModel : uModel;
+  mat4 model = uInstanced ? aModel : uModel;
   vNormal = normalize(transpose(inverse(mat3(model))) * aNormal);
-
 
   vec3 instancePos = model[3].xyz;
 
-  float sway = sin(uT) * pow(aPosition.y * .5, 2);
-  float timing = sin(uT) * cos(uT);
+  // Roots stay fixed, tips swing freely
+  float flex = aPosition.y * aPosition.y;
 
-  vec3 vertPos = vec3(aPosition.xy, sway * timing);
-  gl_Position = uProj * uView * model * vec4(vertPos, 1);
+  // Per-blade spatial phase — breaks up grid uniformity
+  float phase = instancePos.x * 1.7 + instancePos.z * 2.3;
+
+  // Primary sway — slow, large, directional (x and z separately)
+  float swayX = sin(uT * 1.1 + phase) * 0.6;
+  float swayZ = sin(uT * 0.9 + phase * 0.8 + 1.57) * 0.4;
+
+  // Secondary turbulence — faster, smaller rustling layer
+  float turbX = sin(uT * 3.5 + phase * 1.3) * 0.12;
+  float turbZ = cos(uT * 2.8 + phase * 1.6) * 0.10;
+
+  // Gust — slow amplitude modulation so wind surges and eases
+  float gust = 0.5 + 0.5 * sin(uT * 0.25 + phase * 0.4);
+
+  float displaceX = (swayX + turbX) * gust * flex;
+  float displaceZ = (swayZ + turbZ) * gust * flex;
+
+  vec3 vertPos = aPosition + vec3(displaceX, 0.0, displaceZ);
+  gl_Position  = uProj * uView * model * vec4(vertPos, 1.0);
 }
