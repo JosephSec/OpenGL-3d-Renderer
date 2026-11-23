@@ -6,7 +6,8 @@
 #include <Renderer/Core/Mesh.hpp>
 #include <Renderer/Core/Texture.hpp>
 #include <Renderer/Core/Skybox.hpp>
-#include <Renderer/Component/Camera.hpp>
+#include <Renderer/Core/Camera.hpp>
+#include <Renderer/Core/Light.hpp>
 #include <Renderer/Utils/MeshCreator.hpp>
 
 #include <UI/Core.hpp>
@@ -86,7 +87,7 @@ static Renderer::Camera *camera = nullptr;
 static Renderer::Skybox skybox;
 
 static bool paused = false;
-static int speed = 100; //percentage
+static int  speed  = 100; //percentage
 
 static UI::Text   *speedText        = nullptr;
 static UI::Text   *fpsText          = nullptr;
@@ -196,12 +197,15 @@ static Renderer::Texture earthTex;
 
 static bool wireframeMode = false;
 static bool doPost = false;
+static bool normalView = false;
+static bool uvView = false;
 static void init_renderer() {
   Renderer::Core::init(true);
   Renderer::Core::window->setActive(true);
   initPost(Renderer::Core::windowSize);
 
   shaders["Unlit"] = Renderer::Shader("Unlit");
+  shaders["Lit"] = Renderer::Shader("Lit");
   shaders["Grass"] = Renderer::Shader("Grass");
   shaders["PostProcess"] = Renderer::Shader("PostProcess");
   shaders["Skybox"] = Renderer::Shader("Skybox");
@@ -222,8 +226,8 @@ static void init_renderer() {
 }
 
 
-static UI::RectTransform *grabbedWindow = nullptr;
-static sf::Vector2f windowGrabOffset = {0,0};
+static UI::RectTransform *grabbedWindow    = nullptr;
+static sf::Vector2f       windowGrabOffset = {0,0};
 static void init_ui() {
   UI::Core::init(Renderer::Core::window, System::PATH+"/assets/Roboto.ttf");
 
@@ -256,6 +260,8 @@ static void init_ui() {
   const float RS  = 26.f;
   const float RS2 = RS  + ROW_H + 1.f;  // 57
   const float RS3 = RS2 + ROW_H + 1.f;  // 88
+  const float RS4 = RS3 + ROW_H + 1.f;  // 119
+  const float RS5 = RS4 + ROW_H + 1.f;  // 150
 
   // Wireframe
   UI::Text *wireframeText = new UI::Text(UI::Core::font, {12.f, RS + 5.f}, {WIN_W - 48.f, 20.f}, "Wireframe", C_LABEL);
@@ -303,8 +309,40 @@ static void init_ui() {
   pausedButton->setReleaseEvent([](UI::Button*) -> bool { return true; });
   UI::Core::buttons.push_back(pausedButton);
 
+  (new UI::Square({0.f, RS3 + ROW_H}, {WIN_W, 1.f}, C_DIV))->setParent(sidePanel);
+
+  // Normal View
+  UI::Text *normalViewText = new UI::Text(UI::Core::font, {12.f, RS4 + 5.f}, {WIN_W - 48.f, 20.f}, "Normal View", C_LABEL);
+  normalViewText->setAutoFit(false);
+  normalViewText->setCharacterSize(14);
+  normalViewText->setParent(sidePanel);
+
+  UI::ToggleButton *normalViewButton = new UI::ToggleButton({12.f, RS4 + 5.f}, {20.f, 20.f}, C_ON, C_OFF);
+  normalViewButton->setParent(sidePanel);
+  normalViewButton->setAnchorPosition(UI::Allignment::TopRight);
+  normalViewButton->attachState(&normalView);
+  normalViewButton->setPressEvent([](UI::Button*) -> bool { return true; });
+  normalViewButton->setReleaseEvent([](UI::Button*) -> bool { return true; });
+  UI::Core::buttons.push_back(normalViewButton);
+
+  (new UI::Square({0.f, RS4 + ROW_H}, {WIN_W, 1.f}, C_DIV))->setParent(sidePanel);
+
+  // UV View
+  UI::Text *uvViewText = new UI::Text(UI::Core::font, {12.f, RS5 + 5.f}, {WIN_W - 48.f, 20.f}, "UV View", C_LABEL);
+  uvViewText->setAutoFit(false);
+  uvViewText->setCharacterSize(14);
+  uvViewText->setParent(sidePanel);
+
+  UI::ToggleButton *uvViewButton = new UI::ToggleButton({12.f, RS5 + 5.f}, {20.f, 20.f}, C_ON, C_OFF);
+  uvViewButton->setParent(sidePanel);
+  uvViewButton->setAnchorPosition(UI::Allignment::TopRight);
+  uvViewButton->attachState(&uvView);
+  uvViewButton->setPressEvent([](UI::Button*) -> bool { return true; });
+  uvViewButton->setReleaseEvent([](UI::Button*) -> bool { return true; });
+  UI::Core::buttons.push_back(uvViewButton);
+
   // LIVE section
-  const float SB = RS3 + ROW_H;  // 118
+  const float SB = RS5 + ROW_H;  // 149
   (new UI::Square({0.f, SB}, {WIN_W, 3.f}, C_SECDIV))->setParent(sidePanel);
 
   UI::Text *liveHdr = new UI::Text(UI::Core::font, {12.f, SB + 5.f}, {WIN_W - 24.f, 14.f}, "LIVE", C_MUTED);
@@ -397,6 +435,15 @@ int main(int argc, char *argv[]) {
   System::init();
   init_renderer();
   init_ui();
+
+
+  static Renderer::Light light(glm::vec3{-1.5f,1,-1.5f}, glm::vec4{1,1,1,1});
+
+  shaders["Lit"].use();  
+  const std::string prefix = "uLights[0].";
+  shaders["Lit"].setUniform(prefix + "position", light.transform.position);
+  shaders["Lit"].setUniform(prefix + "color", light.color);
+  shaders["Lit"].setUniform(prefix + "radius", light.radius);
 
 
   if constexpr(false) { //Flip Images Horizontaly
@@ -501,21 +548,11 @@ int main(int argc, char *argv[]) {
         const glm::mat4 projMat = camera->getProjectionMatrix(Renderer::Core::windowSize);
         const glm::mat4 viewMat = camera->getViewMatrix();
 
-        shaders["Unlit"].use();
-        shaders["Unlit"].setUniform("uProj", projMat);
-        shaders["Unlit"].setUniform("uView", viewMat);
-
-        shaders["Grass"].use();
-        shaders["Grass"].setUniform("uProj", projMat);
-        shaders["Grass"].setUniform("uView", viewMat);
-
-        shaders["PostProcess"].use();
-        shaders["PostProcess"].setUniform("uProj", projMat);
-        shaders["PostProcess"].setUniform("uView", viewMat);
-
-        shaders["Skybox"].use();
-        shaders["Skybox"].setUniform("uProj", projMat);
-        shaders["Skybox"].setUniform("uView", viewMat);
+        for(const auto &[name, shader] : shaders) {
+          shader.use();
+          shader.setUniform("uProj", projMat);
+          shader.setUniform("uView", viewMat);
+        }
       } //Shader Uniforms
 
       if(grabbedWindow != nullptr) {
@@ -530,6 +567,13 @@ int main(int argc, char *argv[]) {
       UI::Core::update(System::deltaTime);
 
       { // Live UI updates
+        shaders["Unlit"].use();
+        shaders["Unlit"].setUniform("uNormalView", normalView);
+        shaders["Unlit"].setUniform("uUVView", uvView);
+        shaders["Lit"].use();
+        shaders["Lit"].setUniform("uNormalView", normalView);
+        shaders["Lit"].setUniform("uUVView", uvView);
+
         const float fps = (System::deltaTime > 0.0f) ? (1.0f / System::deltaTime) : 0.0f;
         if(speedText)     speedText->setString("Speed:  " + std::to_string(speed) + "%");
         if(fpsText)       fpsText->setString("FPS:  " + std::to_string(static_cast<int>(fps)));
@@ -573,6 +617,18 @@ int main(int argc, char *argv[]) {
         skybox.draw(&shaders["Skybox"], camera);
 
         ExecuteRenderCommands();
+
+        { //Draw Lights
+          glDisable(GL_DEPTH_TEST);
+          Renderer::Mesh mesh = Renderer::MeshCreator::UVSphere(.1f, 8,8);
+          Renderer::MeshCreator::SetMeshColor(mesh, light.color);
+
+          Renderer::RenderCommand drawLight;
+          drawLight.mesh = &mesh;
+          drawLight.shader = &shaders["Unlit"];
+          drawLight.transform = light.transform;
+          drawLight.draw();
+        } //Draw Lights
 
         if(doPost) endPost(&shaders["PostProcess"], camera, t);
       } //Scene

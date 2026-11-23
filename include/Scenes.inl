@@ -54,15 +54,15 @@ static void LoadMeshShowcase() {
   AddObject(MeshCreator::Quad(), Transform({0,-1,0}, glm::quat(), {20,1,20}), "Unlit", GL_TRIANGLES);
   SetColor({.25f,.18f,.12f, 1});
   //Ground (1)
-  
+
   { //3D (3)
-    AddObject(MeshCreator::Cube(), Transform({-1.5f,0,0}), "Unlit", GL_TRIANGLES);
+    AddObject(MeshCreator::Cube(), Transform({-1.5f,0,0}), "Lit", GL_TRIANGLES);
     SetColor({1,0,0,1});
     
-    AddObject(MeshCreator::Cylinder(), Transform({-1.5f,0,-1.5f}), "Unlit", GL_TRIANGLES);
+    AddObject(MeshCreator::Cylinder(), Transform({-1.5f,0,-1.5f}), "Lit", GL_TRIANGLES);
     SetColor({0,1,0,1});
     
-    AddObject(MeshCreator::UVSphere(), Transform({-1.5f,0,-3}), "Unlit", GL_TRIANGLES);
+    AddObject(MeshCreator::UVSphere(), Transform({-1.5f,0,-3}), "Lit", GL_TRIANGLES);
     SetColor({0,0,1,1});
   } //3D (3)
   { //2D (3)

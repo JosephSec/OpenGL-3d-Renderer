@@ -6,7 +6,7 @@
 
 #include <Renderer/Core/Shader.hpp>
 #include <Renderer/Core/Cubemap.hpp>
-#include <Renderer/Component/Camera.hpp>
+#include <Renderer/Core/Camera.hpp>
 
 
 namespace Renderer {

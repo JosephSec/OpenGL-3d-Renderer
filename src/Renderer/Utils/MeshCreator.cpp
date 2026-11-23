@@ -17,7 +17,7 @@ Mesh MeshCreator::Cube(CreateParams _params) {
   Mesh cube;
   cube();
 
-  cube.setVertices({
+  std::vector<Mesh::Vertex> vertices = {
     Mesh::Vertex{Transform::Apply({-.5f,-.5f, .5f}, _params.transform), {1,1,1,1}},
     Mesh::Vertex{Transform::Apply({-.5f, .5f, .5f}, _params.transform), {1,1,1,1}},
     Mesh::Vertex{Transform::Apply({ .5f, .5f, .5f}, _params.transform), {1,1,1,1}},
@@ -27,8 +27,8 @@ Mesh MeshCreator::Cube(CreateParams _params) {
     Mesh::Vertex{Transform::Apply({-.5f, .5f,-.5f}, _params.transform), {1,1,1,1}},
     Mesh::Vertex{Transform::Apply({ .5f, .5f,-.5f}, _params.transform), {1,1,1,1}},
     Mesh::Vertex{Transform::Apply({ .5f,-.5f,-.5f}, _params.transform), {1,1,1,1}},
-  }, _params.usage, _params.saveCPUSide);
-  cube.setIndices({
+  };
+  std::vector<Mesh::Index> indices = {
     0,1,2, 0,2,3, //+z
     7,6,5, 7,5,4, //-z
 
@@ -37,7 +37,23 @@ Mesh MeshCreator::Cube(CreateParams _params) {
 
     0,4,5, 0,5,1, //-x
     2,6,7, 2,7,3, //+x
-  }, _params.usage, _params.saveCPUSide);
+  };
+
+  std::vector<Mesh::Vertex> newVerts;
+  const std::vector<glm::vec3> faceNormals = {
+    { 0, 0, 1}, { 0, 0,-1},
+    { 0,-1, 0}, { 0, 1, 0},
+    {-1, 0, 0}, { 1, 0, 0}
+  };
+  for(int i = 0; i < 6; i++) {
+    for(int j = 0; j < 6; j++) {
+      newVerts.push_back(vertices[indices[i * 6 + j]]);
+      newVerts.back().normal = faceNormals[i];
+    }
+  }
+
+  cube.setVertices(newVerts, _params.usage, _params.saveCPUSide);
+  cube.setIndices(indices, _params.usage, _params.saveCPUSide);
 
   return cube;
 }
@@ -156,9 +172,9 @@ Mesh MeshCreator::Triangle(CreateParams _params) {
   triangle();
 
   triangle.setVertices({
-    Mesh::Vertex{Transform::Apply({-.5f, 0,  .5f}, _params.transform), {1,1,1,1}},
-    Mesh::Vertex{Transform::Apply({0.0f, 0, -.5f}, _params.transform), {1,1,1,1}},
-    Mesh::Vertex{Transform::Apply({ .5f, 0,  .5f}, _params.transform), {1,1,1,1}},
+    Mesh::Vertex{Transform::Apply({-.5f, 0,  .5f}, _params.transform), {1,1,1,1}, { 0,0}, {0,1,0}},
+    Mesh::Vertex{Transform::Apply({0.0f, 0, -.5f}, _params.transform), {1,1,1,1}, {.5,1}, {0,1,0}},
+    Mesh::Vertex{Transform::Apply({ .5f, 0,  .5f}, _params.transform), {1,1,1,1}, { 1,0}, {0,1,0}},
   }, _params.usage, _params.saveCPUSide);
   triangle.setIndices({0,1,2}, _params.usage, _params.saveCPUSide);
 
@@ -169,10 +185,10 @@ Mesh MeshCreator::Quad(CreateParams _params) {
   quad();
 
   quad.setVertices({
-    Mesh::Vertex{Transform::Apply({-.5f, 0,  .5f}, _params.transform), {1,1,1,1}},
-    Mesh::Vertex{Transform::Apply({-.5f, 0, -.5f}, _params.transform), {1,1,1,1}},
-    Mesh::Vertex{Transform::Apply({ .5f, 0, -.5f}, _params.transform), {1,1,1,1}},
-    Mesh::Vertex{Transform::Apply({ .5f, 0,  .5f}, _params.transform), {1,1,1,1}},
+    Mesh::Vertex{Transform::Apply({-.5f, 0,  .5f}, _params.transform), {1,1,1,1}, {0,0}, {0,1,0}},
+    Mesh::Vertex{Transform::Apply({-.5f, 0, -.5f}, _params.transform), {1,1,1,1}, {0,1}, {0,1,0}},
+    Mesh::Vertex{Transform::Apply({ .5f, 0, -.5f}, _params.transform), {1,1,1,1}, {1,1}, {0,1,0}},
+    Mesh::Vertex{Transform::Apply({ .5f, 0,  .5f}, _params.transform), {1,1,1,1}, {1,0}, {0,1,0}},
   }, _params.usage, _params.saveCPUSide);
   quad.setIndices({0,1,2, 0,2,3}, _params.usage, _params.saveCPUSide);
 
@@ -189,13 +205,14 @@ Mesh MeshCreator::Circle(float _radius, size_t _faces, CreateParams _params) {
   { //vertices
     std::vector<Mesh::Vertex> vertices;
     vertices.reserve(1 + perimVertices);
-    vertices.push_back(Mesh::Vertex{{0,0,0}, {1,1,1,1}, {.5f,.5f}});
+    vertices.push_back(Mesh::Vertex{{0,0,0}, {1,1,1,1}, {.5f,.5f}, {0,1,0}});
 
     const float phiDif = glm::two_pi<float>() / static_cast<float>(perimVertices);
     for(size_t i = 0; i < perimVertices; i++) {
       float angle = phiDif * i;
 
-      vertices.push_back(Mesh::Vertex{{glm::cos(angle) * _radius, 0, glm::sin(angle) *_radius}, {1,1,1,1}});
+      const glm::vec2 pos = {glm::cos(angle), glm::sin(angle)};
+      vertices.push_back(Mesh::Vertex{{pos.x * _radius, 0, pos.y *_radius}, {1,1,1,1}, {.5f + pos.x, .5f + pos.y}, {0,1,0}});
     }
     
     circle.setVertices(vertices, _params.usage, _params.saveCPUSide);

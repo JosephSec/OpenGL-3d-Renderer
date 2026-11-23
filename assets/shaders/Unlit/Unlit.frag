@@ -15,6 +15,11 @@ uniform sampler2D uAlbedoTex;
 //try and get normal maps working
 
 
+uniform bool uNormalView;
+uniform bool uUVView;
 void main() {
-  fragColor = texture(uAlbedoTex, vUV) * vColor;
+       if(uNormalView) fragColor = vec4(vNormal, 1);
+  else if(uUVView)     fragColor = vec4(vUV, 0, 1);
+  
+  else fragColor = texture(uAlbedoTex, vUV) * vColor;
 }
