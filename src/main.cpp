@@ -182,6 +182,7 @@ static void init_renderer() {
 }
 
 
+static float graphPanelY = 255.f; // updated by init_ui, used in render loop
 static UI::RectTransform *grabbedWindow    = nullptr;
 static sf::Vector2f       windowGrabOffset = {0,0};
 static void init_ui() {
@@ -204,101 +205,55 @@ static void init_ui() {
   // ══════════════════════════════════════════════════════════════════════════
   //  SIDE PANEL
   // ══════════════════════════════════════════════════════════════════════════
-  sidePanel = new UI::Square({0.f, BAR_H}, {WIN_W, 350.f}, C_BG);
+
+  // Each entry is {label, bool* target}. Add or remove rows here; layout
+  // recalculates automatically.
+  const std::vector<std::pair<std::string, bool*>> toggleRows = {
+    { "Wireframe",    &wireframeMode },
+    { "Post Process", &doPost        },
+    { "Paused",       &paused        },
+    { "Normal View",  &normalView    },
+    { "UV View",      &uvView        },
+  };
+
+  const float CONTROLS_START = 26.f;
+  const float SB    = CONTROLS_START + static_cast<float>(toggleRows.size()) * ROW_H;
+  const float PERF_Y = SB + 44.f;
+  const float PS    = PERF_Y + 5.f;
+  graphPanelY       = PS + 88.f;  // keep in sync with the graph bg below
+
+  const float panelHeight = graphPanelY + 86.f + 10.f;
+  sidePanel = new UI::Square({0.f, BAR_H}, {WIN_W, panelHeight}, C_BG);
   sidePanel->setParent(&UI::Core::baseElement);
 
-  // ── CONTROLS section ──────────────────────────────────────────────────────
+  // ── CONTROLS section header ───────────────────────────────────────────────
   UI::Text *ctrlSecHdr = new UI::Text(UI::Core::font, {12.f, 8.f}, {WIN_W - 24.f, 14.f}, "CONTROLS", C_MUTED);
   ctrlSecHdr->setAutoFit(false);
   ctrlSecHdr->setCharacterSize(11);
   ctrlSecHdr->setParent(sidePanel);
 
-  const float RS  = 26.f;
-  const float RS2 = RS  + ROW_H + 1.f;  // 57
-  const float RS3 = RS2 + ROW_H + 1.f;  // 88
-  const float RS4 = RS3 + ROW_H + 1.f;  // 119
-  const float RS5 = RS4 + ROW_H + 1.f;  // 150
+  // ── Toggle rows ───────────────────────────────────────────────────────────
+  for(int i = 0; i < static_cast<int>(toggleRows.size()); i++) {
+    const auto& [label, state] = toggleRows[i];
+    const float rowY = CONTROLS_START + static_cast<float>(i) * ROW_H;
 
-  // Wireframe
-  UI::Text *wireframeText = new UI::Text(UI::Core::font, {12.f, RS + 5.f}, {WIN_W - 48.f, 20.f}, "Wireframe", C_LABEL);
-  wireframeText->setAutoFit(false);
-  wireframeText->setCharacterSize(14);
-  wireframeText->setParent(sidePanel);
+    UI::Text *rowText = new UI::Text(UI::Core::font, {12.f, rowY + 5.f}, {WIN_W - 48.f, 20.f}, label, C_LABEL);
+    rowText->setAutoFit(false);
+    rowText->setCharacterSize(14);
+    rowText->setParent(sidePanel);
 
-  UI::ToggleButton *wireframeButton = new UI::ToggleButton({12.f, RS + 5.f}, {20.f, 20.f}, C_ON, C_OFF);
-  wireframeButton->setParent(sidePanel);
-  wireframeButton->setAnchorPosition(UI::Allignment::TopRight);
-  wireframeButton->attachState(&wireframeMode);
-  wireframeButton->setPressEvent([](UI::Button*) -> bool { return true; });
-  wireframeButton->setReleaseEvent([](UI::Button*) -> bool { return true; });
-  UI::Core::buttons.push_back(wireframeButton);
+    UI::ToggleButton *btn = new UI::ToggleButton({12.f, rowY + 5.f}, {20.f, 20.f}, C_ON, C_OFF);
+    btn->setParent(sidePanel);
+    btn->setAnchorPosition(UI::Allignment::TopRight);
+    btn->attachState(state);
+    btn->setPressEvent([](UI::Button*) -> bool { return true; });
+    btn->setReleaseEvent([](UI::Button*) -> bool { return true; });
+    UI::Core::buttons.push_back(btn);
 
-  (new UI::Square({0.f, RS + ROW_H}, {WIN_W, 1.f}, C_DIV))->setParent(sidePanel);
+    (new UI::Square({0.f, rowY + ROW_H}, {WIN_W, 1.f}, C_DIV))->setParent(sidePanel);
+  }
 
-  // Post Process
-  UI::Text *postText = new UI::Text(UI::Core::font, {12.f, RS2 + 5.f}, {WIN_W - 48.f, 20.f}, "Post Process", C_LABEL);
-  postText->setAutoFit(false);
-  postText->setCharacterSize(14);
-  postText->setParent(sidePanel);
-
-  UI::ToggleButton *postButton = new UI::ToggleButton({12.f, RS2 + 5.f}, {20.f, 20.f}, C_ON, C_OFF);
-  postButton->setParent(sidePanel);
-  postButton->setAnchorPosition(UI::Allignment::TopRight);
-  postButton->attachState(&doPost);
-  postButton->setPressEvent([](UI::Button*) -> bool { return true; });
-  postButton->setReleaseEvent([](UI::Button*) -> bool { return true; });
-  UI::Core::buttons.push_back(postButton);
-
-  (new UI::Square({0.f, RS2 + ROW_H}, {WIN_W, 1.f}, C_DIV))->setParent(sidePanel);
-
-  // Paused
-  UI::Text *pausedText = new UI::Text(UI::Core::font, {12.f, RS3 + 5.f}, {WIN_W - 48.f, 20.f}, "Paused", C_LABEL);
-  pausedText->setAutoFit(false);
-  pausedText->setCharacterSize(14);
-  pausedText->setParent(sidePanel);
-
-  UI::ToggleButton *pausedButton = new UI::ToggleButton({12.f, RS3 + 5.f}, {20.f, 20.f}, C_ON, C_OFF);
-  pausedButton->setParent(sidePanel);
-  pausedButton->setAnchorPosition(UI::Allignment::TopRight);
-  pausedButton->attachState(&paused);
-  pausedButton->setPressEvent([](UI::Button*) -> bool { return true; });
-  pausedButton->setReleaseEvent([](UI::Button*) -> bool { return true; });
-  UI::Core::buttons.push_back(pausedButton);
-
-  (new UI::Square({0.f, RS3 + ROW_H}, {WIN_W, 1.f}, C_DIV))->setParent(sidePanel);
-
-  // Normal View
-  UI::Text *normalViewText = new UI::Text(UI::Core::font, {12.f, RS4 + 5.f}, {WIN_W - 48.f, 20.f}, "Normal View", C_LABEL);
-  normalViewText->setAutoFit(false);
-  normalViewText->setCharacterSize(14);
-  normalViewText->setParent(sidePanel);
-
-  UI::ToggleButton *normalViewButton = new UI::ToggleButton({12.f, RS4 + 5.f}, {20.f, 20.f}, C_ON, C_OFF);
-  normalViewButton->setParent(sidePanel);
-  normalViewButton->setAnchorPosition(UI::Allignment::TopRight);
-  normalViewButton->attachState(&normalView);
-  normalViewButton->setPressEvent([](UI::Button*) -> bool { return true; });
-  normalViewButton->setReleaseEvent([](UI::Button*) -> bool { return true; });
-  UI::Core::buttons.push_back(normalViewButton);
-
-  (new UI::Square({0.f, RS4 + ROW_H}, {WIN_W, 1.f}, C_DIV))->setParent(sidePanel);
-
-  // UV View
-  UI::Text *uvViewText = new UI::Text(UI::Core::font, {12.f, RS5 + 5.f}, {WIN_W - 48.f, 20.f}, "UV View", C_LABEL);
-  uvViewText->setAutoFit(false);
-  uvViewText->setCharacterSize(14);
-  uvViewText->setParent(sidePanel);
-
-  UI::ToggleButton *uvViewButton = new UI::ToggleButton({12.f, RS5 + 5.f}, {20.f, 20.f}, C_ON, C_OFF);
-  uvViewButton->setParent(sidePanel);
-  uvViewButton->setAnchorPosition(UI::Allignment::TopRight);
-  uvViewButton->attachState(&uvView);
-  uvViewButton->setPressEvent([](UI::Button*) -> bool { return true; });
-  uvViewButton->setReleaseEvent([](UI::Button*) -> bool { return true; });
-  UI::Core::buttons.push_back(uvViewButton);
-
-  // LIVE section
-  const float SB = RS5 + ROW_H;  // 149
+  // ── LIVE section ──────────────────────────────────────────────────────────
   (new UI::Square({0.f, SB}, {WIN_W, 3.f}, C_SECDIV))->setParent(sidePanel);
 
   UI::Text *liveHdr = new UI::Text(UI::Core::font, {12.f, SB + 5.f}, {WIN_W - 24.f, 14.f}, "LIVE", C_MUTED);
@@ -311,12 +266,8 @@ static void init_ui() {
   speedText->setCharacterSize(14);
   speedText->setParent(sidePanel);
 
-  // ── Section separator ──────────────────────────────────────────────────────
-  const float PERF_Y = SB + 44.f;  // 162
-  (new UI::Square({0.f, PERF_Y}, {WIN_W, 5.f}, C_TITLE))->setParent(sidePanel);
-
   // ── PERFORMANCE section ───────────────────────────────────────────────────
-  const float PS = PERF_Y + 5.f;  // 167
+  (new UI::Square({0.f, PERF_Y}, {WIN_W, 5.f}, C_TITLE))->setParent(sidePanel);
 
   UI::Text *perfSecHdr = new UI::Text(UI::Core::font, {12.f, PS + 3.f}, {WIN_W - 24.f, 14.f}, "PERFORMANCE", C_MUTED);
   perfSecHdr->setAutoFit(false);
@@ -340,8 +291,7 @@ static void init_ui() {
   graphHdr->setCharacterSize(11);
   graphHdr->setParent(sidePanel);
 
-  // Graph bg — render loop draws LineGraph at PS + 88 = 255 relative to panel
-  (new UI::Square({12.f, PS + 88.f}, {WIN_W - 24.f, 86.f}, sf::Color{8, 12, 20, 255}))->setParent(sidePanel);
+  (new UI::Square({12.f, graphPanelY}, {WIN_W - 24.f, 86.f}, sf::Color{8, 12, 20, 255}))->setParent(sidePanel);
 
   fpsGraph.setTimerLength(0.05f);
 
@@ -363,11 +313,9 @@ static void init_ui() {
   barBrand->setAllignment(UI::Allignment::MiddleLeft);
   barBrand->setParent(topBar);
 
-  // Panel visibility toggle
   UI::ToggleButton *barPanelBtn = new UI::ToggleButton({90.f, 4.f}, {20.f, 20.f}, C_ON, sf::Color{30, 38, 60, 255});
   barPanelBtn->setParent(topBar);
   barPanelBtn->attachState(&panelVisible);
-  // Visual only
 
   UI::Text *barPanelLbl = new UI::Text(UI::Core::font, {114.f, 0.f}, {60.f, BAR_H}, "Panel", C_LABEL);
   barPanelLbl->setAutoFit(false);
@@ -638,8 +586,8 @@ int main(int argc, char *argv[]) {
         // Draw performance graph — PS=167, graph bg at PS+88=255
         if(sidePanel != nullptr && panelX > -219.f) {
           const sf::Vector2f pos = sidePanel->getLocalPosition();
-          fpsGraph.draw(sf::FloatRect{{pos.x + 12.f, pos.y + 255.f}, {196.f, 86.f}},
-                        sf::Color{50, 185, 255, 180});
+          fpsGraph.draw(sf::FloatRect{{pos.x + 12.f, pos.y + graphPanelY}, {196.f, 86.f}},
+              sf::Color{50, 185, 255, 180});
         }
 
         Renderer::Core::window->popGLStates();

@@ -22,7 +22,7 @@ Mesh MeshCreator::Cube(CreateParams _params) {
     Transform::Apply({-.5f, .5f, .5f}, _params.transform),
     Transform::Apply({ .5f, .5f, .5f}, _params.transform),
     Transform::Apply({ .5f,-.5f, .5f}, _params.transform),
-    
+
     Transform::Apply({-.5f,-.5f,-.5f}, _params.transform),
     Transform::Apply({-.5f, .5f,-.5f}, _params.transform),
     Transform::Apply({ .5f, .5f,-.5f}, _params.transform),
@@ -66,50 +66,119 @@ Mesh MeshCreator::Cylinder(float _radius, float _height, size_t _faces, CreatePa
 
   if(_faces == 0) return cylinder;
 
-  size_t perimVertices = _faces + 1;
+  // The side, bottom cap, and top cap each need their own normals, so they
+  // cannot share vertices.  We build three separate vertex runs and append
+  // their indices with the appropriate offsets.
+  //
+  //  Side    : vertices 0 .. 2*(faces+1)-1   (bottom/top pairs, one extra to
+  //            close the seam with a clean UV=1 column)
+  //  Bottom  : vertices sideCnt .. sideCnt+faces
+  //  Top     : vertices sideCnt+faces+1 .. end
+  //
+  // Normals
+  //   Side   : outward radial  (cos, 0, sin)
+  //   Bottom : straight down   (0, -1, 0)
+  //   Top    : straight up     (0,  1, 0)
+  //
+  // UVs
+  //   Side   : u = angle/2pi, v = 0 (bottom) / 1 (top)   → cylindrical unwrap
+  //   Caps   : u = 0.5+cos*0.5, v = 0.5+sin*0.5          → disc unwrap
 
-  { //vertices
-    std::vector<Mesh::Vertex> vertices;
-    vertices.reserve(2 * perimVertices + 2);  // +2 for cap centers
+  const size_t seams    = _faces + 1; // one extra column so u goes 0→1 cleanly
+  const float  halfH    = _height * 0.5f;
+  const float  twoPi    = glm::two_pi<float>();
 
-    const float phiDif = glm::two_pi<float>() / static_cast<float>(perimVertices);
-    for(size_t i = 0; i < perimVertices; i++) {
-      float angle = phiDif * i;
-      vertices.push_back(Mesh::Vertex{{glm::cos(angle) * _radius, -_height/2.0f, glm::sin(angle) * _radius}, {1,1,1,1}});
-      vertices.push_back(Mesh::Vertex{{glm::cos(angle) * _radius,  _height/2.0f, glm::sin(angle) * _radius}, {1,1,1,1}});
-    }
-    // cap centers
-    vertices.push_back(Mesh::Vertex{{0.0f, -_height/2.0f, 0.0f}, {1,1,1,1}});  // index: 2*perimVertices
-    vertices.push_back(Mesh::Vertex{{0.0f,  _height/2.0f, 0.0f}, {1,1,1,1}});  // index: 2*perimVertices + 1
+  std::vector<Mesh::Vertex> vertices;
+  std::vector<Mesh::Index>  indices;
 
-    cylinder.setVertices(vertices, _params.usage, _params.saveCPUSide);
-  } //vertices
-  { //indices
-    std::vector<Mesh::Index> indices;
-    indices.reserve(12 * perimVertices);  // 6 sides + 3 bottom + 3 top per face
+  // ---- side ----
+  // bottom ring first (even), top ring (odd), then duplicate the first column
+  // at u=1 to close the seam without a discontinuous UV jump.
+  for(size_t i = 0; i <= _faces; i++) {
+    float u     = static_cast<float>(i) / static_cast<float>(_faces);
+    float angle = twoPi * u;
+    float c     = glm::cos(angle);
+    float s     = glm::sin(angle);
+    glm::vec3 n = {c, 0.0f, s};
 
-    const Mesh::Index bottomCenter = 2 * perimVertices;
-    const Mesh::Index topCenter    = 2 * perimVertices + 1;
+    // bottom vertex (v=0)
+    vertices.push_back(Mesh::Vertex{
+      {c * _radius, -halfH, s * _radius},
+      {1,1,1,1},
+      {u, 0.0f},
+      n
+    });
+    // top vertex (v=1)
+    vertices.push_back(Mesh::Vertex{
+      {c * _radius,  halfH, s * _radius},
+      {1,1,1,1},
+      {u, 1.0f},
+      n
+    });
+  }
 
-    for(size_t i = 0; i < perimVertices; i++) {
-      Mesh::Index curBottom  = 2*i;
-      Mesh::Index curTop     = 2*i + 1;
-      Mesh::Index nextBottom = (2*(i+1)) % (2*perimVertices);
-      Mesh::Index nextTop    = nextBottom + 1;
+  // side triangles: each quad = bottom-left, bottom-right, top-left  +  top-left, bottom-right, top-right
+  for(size_t i = 0; i < _faces; i++) {
+    Mesh::Index bl = static_cast<Mesh::Index>(2 * i);
+    Mesh::Index tl = bl + 1;
+    Mesh::Index br = bl + 2;
+    Mesh::Index tr = bl + 3;
+    indices.insert(indices.end(), {bl, br, tl});
+    indices.insert(indices.end(), {tl, br, tr});
+  }
 
-      // sides (flipped)
-      indices.insert(indices.end(), {curBottom, nextBottom, curTop});
-      indices.insert(indices.end(), {curTop,    nextBottom, nextTop});
+  // ---- bottom cap ----
+  const Mesh::Index bottomOffset = static_cast<Mesh::Index>(vertices.size());
+  for(size_t i = 0; i < _faces; i++) {
+    float u     = static_cast<float>(i) / static_cast<float>(_faces);
+    float angle = twoPi * u;
+    float c     = glm::cos(angle);
+    float s     = glm::sin(angle);
+    vertices.push_back(Mesh::Vertex{
+      {c * _radius, -halfH, s * _radius},
+      {1,1,1,1},
+      {0.5f + c * 0.5f, 0.5f + s * 0.5f},
+      {0.0f, -1.0f, 0.0f}
+    });
+  }
+  // bottom cap center
+  const Mesh::Index bottomCenter = static_cast<Mesh::Index>(vertices.size());
+  vertices.push_back(Mesh::Vertex{{0.0f, -halfH, 0.0f}, {1,1,1,1}, {0.5f, 0.5f}, {0.0f, -1.0f, 0.0f}});
 
-      // bottom cap (CCW from below)
-      indices.insert(indices.end(), {bottomCenter, nextBottom, curBottom});
+  for(size_t i = 0; i < _faces; i++) {
+    Mesh::Index cur  = bottomOffset + static_cast<Mesh::Index>(i);
+    Mesh::Index next = bottomOffset + static_cast<Mesh::Index>((i + 1) % _faces);
+    // CCW from below (normal pointing down = -Y)
+    indices.insert(indices.end(), {bottomCenter, next, cur});
+  }
 
-      // top cap (CCW from above)
-      indices.insert(indices.end(), {topCenter, curTop, nextTop});
-    }
+  // ---- top cap ----
+  const Mesh::Index topOffset = static_cast<Mesh::Index>(vertices.size());
+  for(size_t i = 0; i < _faces; i++) {
+    float u     = static_cast<float>(i) / static_cast<float>(_faces);
+    float angle = twoPi * u;
+    float c     = glm::cos(angle);
+    float s     = glm::sin(angle);
+    vertices.push_back(Mesh::Vertex{
+      {c * _radius,  halfH, s * _radius},
+      {1,1,1,1},
+      {0.5f + c * 0.5f, 0.5f + s * 0.5f},
+      {0.0f, 1.0f, 0.0f}
+    });
+  }
+  // top cap center
+  const Mesh::Index topCenter = static_cast<Mesh::Index>(vertices.size());
+  vertices.push_back(Mesh::Vertex{{0.0f, halfH, 0.0f}, {1,1,1,1}, {0.5f, 0.5f}, {0.0f, 1.0f, 0.0f}});
 
-    cylinder.setIndices(indices, _params.usage, _params.saveCPUSide);
-  } //indices
+  for(size_t i = 0; i < _faces; i++) {
+    Mesh::Index cur  = topOffset + static_cast<Mesh::Index>(i);
+    Mesh::Index next = topOffset + static_cast<Mesh::Index>((i + 1) % _faces);
+    // CCW from above (normal pointing up = +Y)
+    indices.insert(indices.end(), {topCenter, cur, next});
+  }
+
+  cylinder.setVertices(vertices, _params.usage, _params.saveCPUSide);
+  cylinder.setIndices(indices,   _params.usage, _params.saveCPUSide);
 
   return cylinder;
 }
@@ -217,7 +286,7 @@ Mesh MeshCreator::Circle(float _radius, size_t _faces, CreateParams _params) {
       const glm::vec2 pos = {glm::cos(angle), glm::sin(angle)};
       vertices.push_back(Mesh::Vertex{{pos.x * _radius, 0, pos.y *_radius}, {1,1,1,1}, {.5f + pos.x, .5f + pos.y}, {0,1,0}});
     }
-    
+
     circle.setVertices(vertices, _params.usage, _params.saveCPUSide);
   } //vertices
   { //indices
@@ -250,7 +319,7 @@ Mesh MeshCreator::WireCube(CreateParams _params) {
     Mesh::Vertex{Transform::Apply({-.5f, .5f, .5f}, _params.transform), {1,1,1,1}},
     Mesh::Vertex{Transform::Apply({ .5f, .5f, .5f}, _params.transform), {1,1,1,1}},
     Mesh::Vertex{Transform::Apply({ .5f,-.5f, .5f}, _params.transform), {1,1,1,1}},
-    
+
     Mesh::Vertex{Transform::Apply({-.5f,-.5f,-.5f}, _params.transform), {1,1,1,1}},
     Mesh::Vertex{Transform::Apply({-.5f, .5f,-.5f}, _params.transform), {1,1,1,1}},
     Mesh::Vertex{Transform::Apply({ .5f, .5f,-.5f}, _params.transform), {1,1,1,1}},
@@ -282,7 +351,7 @@ Mesh MeshCreator::WireCircle(float _radius, size_t _edges, CreateParams _params)
 
       vertices.push_back(Mesh::Vertex{{glm::cos(angle) * _radius, 0, glm::sin(angle) *_radius}, {1,1,1,1}});
     }
-    
+
     wireSphere.setVertices(vertices, _params.usage, _params.saveCPUSide);
   } //vertices
   { //indices
@@ -290,7 +359,7 @@ Mesh MeshCreator::WireCircle(float _radius, size_t _edges, CreateParams _params)
     indices.reserve(2 * _edges);
 
     for(size_t i = 0; i <= _edges; i++) {
-      indices.insert(indices.end(), 
+      indices.insert(indices.end(),
       {
         static_cast<Mesh::Index>(i),
         static_cast<Mesh::Index>(((i + 1) % perimVertices))
@@ -331,12 +400,12 @@ Mesh MeshCreator::WireSphere(float _radius, size_t _edges, CreateParams _params)
       const glm::mat4 matrix = Transform(glm::vec3(0), rotations[i], glm::vec3(1)).getModelMatrix();
       for(size_t j = 0; j < perimVertices; j++) {
         Mesh::Vertex &vertex = vertices[perimVertices * i + j];
-        
+
         glm::vec3 &pos = vertex.position;
         pos = Transform::Apply(pos, matrix);
       }
     }
-    
+
     wireSphere.setVertices(vertices, _params.usage, _params.saveCPUSide);
   } //vertices
   { //indices

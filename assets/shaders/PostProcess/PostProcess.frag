@@ -2,7 +2,7 @@
 
 // =====================================================================
 //  Photoreal post-processing (single pass)
-//  GTAO + screen-space GI + glossy SSR + physical DoF + height fog
+//  GTAO + screen-space GI + glossy SSR + physical DoF
 //  + bloom + lens/film (CA, cos^4 vignette, grain) + ACES
 //
 //  Assumes a standard OpenGL perspective projection (depth range -1..1,
@@ -26,7 +26,7 @@ out vec4 fragColor;
 // =====================================================================
 //  SETTINGS
 // =====================================================================
-#define QUALITY 0   // 0 = fast, 1 = low, 2 = high, 3 = ultra
+#define QUALITY 3   // 0 = fast, 1 = low, 2 = high, 3 = ultra
 
 // What the per-tier sample counts below control (the names are the same in every tier):
 //   AO_SLICES  - How many screen directions the ambient occlusion sweeps, where more gives smoother AO.
@@ -90,12 +90,6 @@ const float BLOOM_KNEE      = 0.5;    // How soft the threshold edge is, where h
 const float BLOOM_MAX       = 2.0;    // Caps how bright any single bloom sample can be, which stops tiny very bright pixels from creating speckled halos.
 const vec3  BLOOM_RADII     = vec3(0.004, 0.016, 0.040);   // The radii of the small, medium and large glow rings as fractions of screen height.
 
-// ---- fog (exponential height fog, world units) ----
-const vec3  FOG_COLOR           = vec3(0.50, 0.58, 0.70);   // The colour distant objects fade toward, in sRGB.
-const float FOG_DENSITY         = 0.010;   // How thick the fog is at its base height, where higher values fade things out sooner.
-const float FOG_HEIGHT_FALLOFF  = 0.18;    // How quickly the fog thins out with height, where higher values keep it hugging the ground.
-const float FOG_BASE_HEIGHT     = -5.0;    // The world-space height (Y) at which the fog is at full density.
-
 // ---- lens / film / grade ----
 const float CA_AMOUNT       = 0.0015;  // How far the red and blue channels shift apart toward the screen edges (chromatic aberration).
 const float VIGNETTE        = 0.3;     // How much the corners of the image darken, where 0 is off.
@@ -106,10 +100,10 @@ const float CONTRAST        = 0.15;    // How strongly an S-curve is applied to 
 // =====================================================================
 //  CONSTANTS / GLOBALS
 // =====================================================================
-const float PI            = 3.14159265359;   // Half a turn in radians.
-const float HALF_PI       = 1.57079632679;   // A quarter turn in radians.
-const float TAU           = 6.28318530718;   // A full turn in radians.
-const float GOLDEN_ANGLE  = 2.39996323;      // The angle in radians that spreads sample points evenly around a disc without lining up.
+const float PI            = 3.14159265359;
+const float HALF_PI       = 1.57079632679;
+const float TAU           = 6.28318530718;
+const float GOLDEN_ANGLE  = 2.39996323;
 
 ivec2 gSize;
 uvec2 gPix;
@@ -121,11 +115,8 @@ uint  gFrame;
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float max3(vec3 c) { return max(c.r, max(c.g, c.b)); }
 
-// Scales a colour down so its brightest channel is at most m, keeping its hue.
 vec3 clampRadiance(vec3 c, float m) { return c * min(1.0, m / max(max3(c), 1e-4)); }
 
-// Interleaved gradient noise: a fine, evenly spread per-pixel pattern that looks much
-// smoother than white noise when used to rotate sample patterns.
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
 uint pcg(uint v) {
@@ -146,7 +137,6 @@ vec3 linearToSrgb(vec3 c) {
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
 }
 
-// Scene colour in linear HDR-ish space
 vec3 sceneColor(vec2 uv) {
   vec3 c = texture(uColor, uv).rgb;
   if(!SCENE_IS_LINEAR) c = srgbToLinear(c);
@@ -201,24 +191,53 @@ vec3 viewPosPx(ivec2 p, float d) {
   return vec3((ndc + vec2(uProj[2][0], uProj[2][1])) * (-z) / vec2(uProj[0][0], uProj[1][1]), z);
 }
 
-// Normal from the best-fitting one-sided neighbours. Hardware depth is affine in
-// screen space on planes, so extrapolating it predicts which side lies on the
-// same surface. Clean at silhouettes and on close, shallow-angle surfaces.
+// Normal from the best-fitting one-sided neighbours. Uses linearised
+// view-space Z rather than raw NDC depth: NDC depth is distributed as 1/z,
+// so at grazing angles on thin geometry the NDC prediction error is dominated
+// by depth nonlinearity rather than surface continuity, causing the wrong
+// neighbour to be chosen and producing a wildly incorrect normal.
 vec3 reconstructNormal(ivec2 p, float d0, vec3 P) {
   float l1 = depthAt(p + ivec2(-1, 0)), l2 = depthAt(p + ivec2(-2, 0));
   float r1 = depthAt(p + ivec2( 1, 0)), r2 = depthAt(p + ivec2( 2, 0));
   float b1 = depthAt(p + ivec2(0, -1)), b2 = depthAt(p + ivec2(0, -2));
   float t1 = depthAt(p + ivec2(0,  1)), t2 = depthAt(p + ivec2(0,  2));
 
-  bool useL = abs((2.0 * l1 - l2) - d0) < abs((2.0 * r1 - r2) - d0);
-  bool useB = abs((2.0 * b1 - b2) - d0) < abs((2.0 * t1 - t2) - d0);
+  float z0  = P.z;
+  float zl1 = viewZ(l1), zl2 = viewZ(l2);
+  float zr1 = viewZ(r1), zr2 = viewZ(r2);
+  float zb1 = viewZ(b1), zb2 = viewZ(b2);
+  float zt1 = viewZ(t1), zt2 = viewZ(t2);
+
+  bool useL = abs((2.0 * zl1 - zl2) - z0) < abs((2.0 * zr1 - zr2) - z0);
+  bool useB = abs((2.0 * zb1 - zb2) - z0) < abs((2.0 * zt1 - zt2) - z0);
 
   vec3 PH = useL ? viewPosPx(p + ivec2(-1, 0), l1) : viewPosPx(p + ivec2(1, 0), r1);
   vec3 PV = useB ? viewPosPx(p + ivec2(0, -1), b1) : viewPosPx(p + ivec2(0, 1), t1);
 
-  vec3 dx = useL ? P - PH : PH - P;   // always points to +x
-  vec3 dy = useB ? P - PV : PV - P;   // always points to +y
-  return normalize(cross(dx, dy));    // faces the camera
+  vec3 dx = useL ? P - PH : PH - P;
+  vec3 dy = useB ? P - PV : PV - P;
+  return normalize(cross(dx, dy));
+}
+
+// Sample the normal buffer and bring it into view-space.
+//
+// Your geometry shaders (Lit, Grass, Unlit) write world-space normals into
+// the buffer. This function rotates them into view-space with mat3(uView) so
+// they align with the view-space positions used in GTAO/SSR/GI. If you later
+// change the geometry shaders to write view-space normals directly (multiply
+// vNormal by mat3(uView) before writing outNormal), remove the mat3(uView)
+// multiply here and just normalise the raw sample.
+//
+// Falls back to depth-reconstructed view-space normals for pixels whose
+// buffer reads as zero (sky, transparent pass, geometry that doesn't write
+// to attachment 1).
+vec3 sampleNormal(vec2 uv, ivec2 ip, float d0, vec3 P) {
+  vec3 raw = texture(uNormal, uv).xyz;
+  if(dot(raw, raw) > 0.01) {
+    // World-space normal from G-buffer → rotate to view-space.
+    return normalize(mat3(uView) * raw);
+  }
+  return reconstructNormal(ip, d0, P);
 }
 
 // =====================================================================
@@ -304,8 +323,6 @@ float gtao(vec2 fragPx, vec3 P, vec3 N, float noiseSlice, float noiseStep) {
 
 // =====================================================================
 //  SCREEN-SPACE RAY TRACE
-//  Marches in pixel space along the projected ray (perspective-correct z),
-//  step size grows with distance, binary refinement on hit.
 // =====================================================================
 bool traceRay(vec3 org, vec3 dir, float maxDist, int maxSteps, float jitter, float thickness,
               out ivec2 hitPx, out float hitDist)
@@ -313,9 +330,9 @@ bool traceRay(vec3 org, vec3 dir, float maxDist, int maxSteps, float jitter, flo
   hitPx = ivec2(0);
   hitDist = 0.0;
 
-  float nearZ = -uProj[3][2] / (-1.0 + uProj[2][2]);   // = -near
+  float nearZ = -uProj[3][2] / (-1.0 + uProj[2][2]);
   float len = maxDist;
-  if(org.z + dir.z * len > nearZ) len = (nearZ - org.z) / max(dir.z, 1e-6);   // clip to near plane
+  if(org.z + dir.z * len > nearZ) len = (nearZ - org.z) / max(dir.z, 1e-6);
   if(len <= 0.0) return false;
 
   vec3 endV = org + dir * len;
@@ -347,8 +364,8 @@ bool traceRay(vec3 org, vec3 dir, float maxDist, int maxSteps, float jitter, flo
     float d = depthAt(ivec2(px));
     if(d < 1.0) {
       float sceneZ = viewZ(d);
-      float diff   = sceneZ - rayZ;                       // > 0: ray is behind the surface
-      float thick  = thickness + abs(prevZ - rayZ);       // allow for large far-away steps
+      float diff   = sceneZ - rayZ;
+      float thick  = thickness + abs(prevZ - rayZ);
       if(diff > 0.002 * -rayZ && diff < thick) {
         float lo = prevTravel, hi = traveled;
         for(int k = 0; k < 8; k++) {
@@ -373,9 +390,9 @@ bool traceRay(vec3 org, vec3 dir, float maxDist, int maxSteps, float jitter, flo
 //  DEPTH OF FIELD
 // =====================================================================
 float cocRadiusPx(float dist, float focus) {
-  float s1 = max(focus * 1000.0, FOCAL_MM * 1.1);   // mm
+  float s1 = max(focus * 1000.0, FOCAL_MM * 1.1);
   float s2 = max(dist * 1000.0, 10.0);
-  float c  = (FOCAL_MM * FOCAL_MM) / (F_STOP * (s1 - FOCAL_MM)) * abs(s2 - s1) / s2;   // mm on sensor
+  float c  = (FOCAL_MM * FOCAL_MM) / (F_STOP * (s1 - FOCAL_MM)) * abs(s2 - s1) / s2;
   return 0.5 * c / SENSOR_MM * float(gSize.y);
 }
 
@@ -391,8 +408,6 @@ float focusDistance() {
   return cnt > 0.0 ? sum / cnt : 20.0;
 }
 
-// Scatter-as-gather. Even taps sample the pixel's own blur disc, odd taps reach
-// out to catch blurry foreground objects bleeding over this pixel.
 vec3 dofGather(vec2 uv, float centerCoc, float centerDepth, float focus, float rot) {
   vec3 sum = sceneColor(uv);
   float wsum = 1.0;
@@ -407,12 +422,12 @@ vec3 dofGather(vec2 uv, float centerCoc, float centerDepth, float focus, float r
     vec2 tuv = uv + vec2(cos(a), sin(a)) * r / vec2(gSize);
     float td = -viewZ(depthAt(ivec2(tuv * vec2(gSize))));
     float tc = cocRadiusPx(td, focus);
-    if(td > centerDepth) tc = min(tc, max(centerCoc, 0.5) * 2.0);   // background must not bleed over foreground
+    if(td > centerDepth) tc = min(tc, max(centerCoc, 0.5) * 2.0);
 
     float w = smoothstep(r - 0.5, r + 0.5, tc) * smoothstep(0.4, 1.0, tc);
     if(w > 0.0) {
       vec3 c = sceneColor(tuv);
-      float bw = 1.0 + DOF_BOKEH_BOOST * smoothstep(1.0, 4.0, luma(c));   // bright highlights form bokeh discs
+      float bw = 1.0 + DOF_BOKEH_BOOST * smoothstep(1.0, 4.0, luma(c));
       sum  += c * (w * bw);
       wsum += w * bw;
     }
@@ -446,28 +461,13 @@ vec3 bloomRing(float radiusPx, float rot) {
 }
 
 // =====================================================================
-//  FOG
-// =====================================================================
-vec3 applyFog(vec3 c, float dist, vec3 rayW) {
-  float b    = FOG_HEIGHT_FALLOFF;
-  float camH = uCameraWorldPos.y - FOG_BASE_HEIGHT;
-  float base = FOG_DENSITY * exp(clamp(-b * camH, -60.0, 60.0));
-  float k    = b * rayW.y;
-  float tau;
-  if(abs(k * dist) > 1e-3) tau = base * (1.0 - exp(clamp(-k * dist, -60.0, 60.0))) / k;
-  else                     tau = base * dist;
-  float T = exp(-max(tau, 0.0));
-  return mix(srgbToLinear(FOG_COLOR), c, T);
-}
-
-// =====================================================================
 //  TONEMAP (ACES, Hill fit)
 // =====================================================================
-const mat3 ACES_IN = mat3(          // Converts linear sRGB into the colour space the ACES curve is fitted in.
+const mat3 ACES_IN = mat3(
   0.59719, 0.07600, 0.02840,
   0.35458, 0.90834, 0.13383,
   0.04823, 0.01566, 0.83777);
-const mat3 ACES_OUT = mat3(         // Converts from the ACES fitting space back to linear sRGB after the curve is applied.
+const mat3 ACES_OUT = mat3(
    1.60475, -0.10208, -0.00327,
   -0.53108,  1.10813, -0.07276,
   -0.07367, -0.00605,  1.07602);
@@ -499,30 +499,43 @@ void main() {
   // ---------- depth of field on the raw scene ----------
   float focus  = focusDistance();
   float coc    = cocRadiusPx(viewDepth, focus);
-  float dofRot = ign(fragPx + vec2(13.0, 7.0) + 5.588238 * frame);   // FIX: IGN rotation instead of white noise
+  float dofRot = ign(fragPx + vec2(13.0, 7.0) + 5.588238 * frame);
   vec3  col    = dofGather(vUV, coc, viewDepth, focus, dofRot);
-  float sharp  = 1.0 - smoothstep(1.0, 6.0, coc);   // fade surface effects where the image is blurred
+  float sharp  = 1.0 - smoothstep(1.0, 6.0, coc);
 
   vec3 base = sceneColor(vUV);
 
   if(!sky) {
-    vec3  N   = reconstructNormal(ip, d0, P);
+    // Sample the normal buffer and convert from world-space to view-space.
+    // Falls back to depth-reconstructed normals for sky/transparent pixels.
+    vec3  N   = sampleNormal(vUV, ip, d0, P);
     vec3  V   = normalize(-P);
-    float NoV = clamp(dot(N, V), 0.001, 1.0);
+    // Ensure normal faces the camera. This handles back-faces and cases where
+    // the normal buffer has been written without regard for face orientation.
+    // It also eliminates the greying-out artefact seen on geometry above the
+    // camera: when N.z flips sign the dot(N,V) went negative, causing GTAO and
+    // the multiBounce polynomial to produce NaN or zero, which propagated as
+    // grey. Clamping NoV below at 0.001 and flipping N to always face V fixes both.
+    if(dot(N, V) < 0.0) N = -N;
+    float NoV = max(dot(N, V), 0.001);
 
-    vec3  chroma = base / max(max3(base), 1e-3);
-    vec3  albedo = chroma * 0.6;                         // chroma-only albedo estimate
+    // Neutral-grey albedo avoids channel-zeroing on pure-colour geometry in the
+    // multiBounce polynomial. Using luma keeps the AO tonally correct without
+    // pulling it toward the base colour, which would create false colour shifts.
+    vec3  albedo    = vec3(max(luma(base), 1e-3) * 0.6);
     float directness = smoothstep(0.25, 2.0, luma(base));
-    vec3  rayOrg = P + N * (0.003 * viewDepth + 0.005);  // bias off the surface
+    vec3  rayOrg   = P + N * (0.003 * viewDepth + 0.005);
 
     // ---------- ambient occlusion ----------
     float vis = gtao(fragPx, P, N, ign(fragPx + 5.588238 * frame), rnd(1u));
     vis = pow(vis, AO_POWER);
     vis = mix(1.0, vis, sharp);
     vec3 aoTerm = multiBounce(vis, albedo);
-    col *= mix(aoTerm, vec3(1.0), 0.4 * directness);    // lit surfaces rely less on ambient occlusion
+    col *= mix(aoTerm, vec3(1.0), 0.4 * directness);
 
     // ---------- one-bounce screen-space GI ----------
+    // Uses the accurate normal from the buffer for the cosine-hemisphere
+    // direction sampling, giving better GI directionality on curved surfaces.
     if(GI_RAYS > 0) {
       vec3 gi = vec3(0.0);
       float ga = rnd(5u), gb = rnd(6u), gj = rnd(7u);
@@ -533,14 +546,16 @@ void main() {
         if(traceRay(rayOrg, L, GI_MAX_DIST, GI_STEPS, fract(gj + float(r) * 0.618034), GI_THICKNESS, hp, hd)) {
           vec2 huv = (vec2(hp) + 0.5) / vec2(gSize);
           float w = edgeFade(huv) * (1.0 - smoothstep(0.5 * GI_MAX_DIST, GI_MAX_DIST, hd));
-          gi += clampRadiance(sceneColor(huv), GI_MAX_RADIANCE) * w;   // FIX: hue-preserving clamp
+          gi += clampRadiance(sceneColor(huv), GI_MAX_RADIANCE) * w;
         }
       }
       col += gi / float(max(GI_RAYS, 1)) * albedo * GI_STRENGTH * sharp;
     }
 
     // ---------- glossy screen-space reflections ----------
-    if(SSR_RAYS > 0) {   // FIX: the fast tier has 0 rays, which used to divide by zero and trip the NaN guard
+    // The GGX microfacet lobe is oriented with the accurate buffer normal,
+    // giving sharper, correctly-angled reflections on smooth surfaces.
+    if(SSR_RAYS > 0) {
       float alpha = SSR_ROUGHNESS * SSR_ROUGHNESS;
       float sa = rnd(3u), sb = rnd(4u), sj = rnd(2u);
       vec3 refl = vec3(0.0);
@@ -554,7 +569,7 @@ void main() {
         if(traceRay(rayOrg, R, SSR_MAX_DIST, SSR_STEPS, fract(sj + float(r) * 0.618034), SSR_THICKNESS, hp, hd)) {
           vec2 huv = (vec2(hp) + 0.5) / vec2(gSize);
           float w = edgeFade(huv) * (1.0 - clamp(hd / SSR_MAX_DIST, 0.0, 1.0));
-          refl += mix(ENV_COLOR, clampRadiance(sceneColor(huv), SSR_MAX_RADIANCE), w);   // FIX: hue-preserving clamp
+          refl += mix(ENV_COLOR, clampRadiance(sceneColor(huv), SSR_MAX_RADIANCE), w);
         } else {
           refl += ENV_COLOR;
         }
@@ -565,17 +580,13 @@ void main() {
       float specOcc = clamp(pow(NoV + vis, exp2(-16.0 * SSR_ROUGHNESS * SSR_ROUGHNESS - 1.0)) - 1.0 + vis, 0.0, 1.0);
       col = mix(col, refl, clamp(fres * specOcc * sharp, 0.0, 1.0));
     }
-
-    // ---------- fog ----------
-    vec3 rayW = transpose(mat3(uView)) * normalize(P);
-    col = applyFog(col, length(P), rayW);
   }
 
-  if(any(isnan(col)) || any(isinf(col))) col = base;   // never let a NaN poison the bloom/grade
+  if(any(isnan(col)) || any(isinf(col))) col = base;
 
   // ---------- bloom (3 scales) ----------
   {
-    float rot = ign(fragPx + vec2(29.0, 3.0) + 5.588238 * frame);   // FIX: IGN rotation instead of white noise
+    float rot = ign(fragPx + vec2(29.0, 3.0) + 5.588238 * frame);
     float H = float(gSize.y);
     vec3 bloom = 0.50 * bloomRing(BLOOM_RADII.x * H, rot)
                + 0.30 * bloomRing(BLOOM_RADII.y * H, rot + 0.37)
@@ -583,7 +594,7 @@ void main() {
     col += bloom * BLOOM_AMOUNT;
   }
 
-  // ---------- lateral chromatic aberration (grows with radius) ----------
+  // ---------- lateral chromatic aberration ----------
   {
     vec2 cc  = vUV - 0.5;
     vec2 off = cc * CA_AMOUNT;
@@ -608,9 +619,9 @@ void main() {
   float l = luma(col);
   col = mix(vec3(l), col, SATURATION);
   col = mix(col, smoothstep(0.0, 1.0, col), CONTRAST);
-  col *= mix(vec3(0.97, 1.0, 1.03), vec3(1.03, 1.0, 0.97), smoothstep(0.15, 0.85, l));   // cool shadows, warm highlights
+  col *= mix(vec3(0.97, 1.0, 1.03), vec3(1.03, 1.0, 0.97), smoothstep(0.15, 0.85, l));
 
-  // ---------- film grain (animated, strongest in midtones) ----------
+  // ---------- film grain ----------
   {
     float gt = floor(uTime * 24.0);
     float g1 = ign(fragPx + 13.37 * gt) - 0.5;
@@ -620,7 +631,7 @@ void main() {
     col += (g1 + vec3(g2, -g2, g2 * 0.5) * 0.35) * gAmt;
   }
 
-  // ---------- triangular dither (kills 8-bit banding) ----------
+  // ---------- triangular dither ----------
   col += (rnd(30u) - rnd(31u)) / 255.0;
 
   fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
