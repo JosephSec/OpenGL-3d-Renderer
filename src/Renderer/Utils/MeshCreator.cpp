@@ -17,16 +17,16 @@ Mesh MeshCreator::Cube(CreateParams _params) {
   Mesh cube;
   cube();
 
-  std::vector<Mesh::Vertex> vertices = {
-    Mesh::Vertex{Transform::Apply({-.5f,-.5f, .5f}, _params.transform), {1,1,1,1}},
-    Mesh::Vertex{Transform::Apply({-.5f, .5f, .5f}, _params.transform), {1,1,1,1}},
-    Mesh::Vertex{Transform::Apply({ .5f, .5f, .5f}, _params.transform), {1,1,1,1}},
-    Mesh::Vertex{Transform::Apply({ .5f,-.5f, .5f}, _params.transform), {1,1,1,1}},
+  std::vector<glm::vec3> verts = {
+    Transform::Apply({-.5f,-.5f, .5f}, _params.transform),
+    Transform::Apply({-.5f, .5f, .5f}, _params.transform),
+    Transform::Apply({ .5f, .5f, .5f}, _params.transform),
+    Transform::Apply({ .5f,-.5f, .5f}, _params.transform),
     
-    Mesh::Vertex{Transform::Apply({-.5f,-.5f,-.5f}, _params.transform), {1,1,1,1}},
-    Mesh::Vertex{Transform::Apply({-.5f, .5f,-.5f}, _params.transform), {1,1,1,1}},
-    Mesh::Vertex{Transform::Apply({ .5f, .5f,-.5f}, _params.transform), {1,1,1,1}},
-    Mesh::Vertex{Transform::Apply({ .5f,-.5f,-.5f}, _params.transform), {1,1,1,1}},
+    Transform::Apply({-.5f,-.5f,-.5f}, _params.transform),
+    Transform::Apply({-.5f, .5f,-.5f}, _params.transform),
+    Transform::Apply({ .5f, .5f,-.5f}, _params.transform),
+    Transform::Apply({ .5f,-.5f,-.5f}, _params.transform),
   };
   std::vector<Mesh::Index> indices = {
     0,1,2, 0,2,3, //+z
@@ -45,12 +45,15 @@ Mesh MeshCreator::Cube(CreateParams _params) {
     { 0,-1, 0}, { 0, 1, 0},
     {-1, 0, 0}, { 1, 0, 0}
   };
-  for(int i = 0; i < 6; i++) {
-    for(int j = 0; j < 6; j++) {
-      newVerts.push_back(vertices[indices[i * 6 + j]]);
-      newVerts.back().normal = faceNormals[i];
-    }
+  const std::vector<glm::vec2> vertUVs = {
+    {0,0}, {0,1}, {1,1}, {0,0}, {1,1}, {1,0}
+  };
+  for(int i = 0; i < indices.size(); i++) {
+    newVerts.push_back(Mesh::Vertex{verts[indices[i]], {1,1,1,1}, vertUVs[i % 6], faceNormals[i / 6]});
   }
+
+  for(int i = 0; i < indices.size(); i++) indices[i] = i;
+
 
   cube.setVertices(newVerts, _params.usage, _params.saveCPUSide);
   cube.setIndices(indices, _params.usage, _params.saveCPUSide);

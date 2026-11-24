@@ -15,6 +15,7 @@ in vec2 vUV;
 uniform vec2      uViewSize;
 uniform sampler2D uColor;
 uniform sampler2D uDepth;
+uniform sampler2D uNormal;
 uniform float     uTime;
 uniform mat4      uView;
 uniform mat4      uProj;

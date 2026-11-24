@@ -6,6 +6,7 @@
 #include <Renderer/Core/Mesh.hpp>
 #include <Renderer/Core/Texture.hpp>
 #include <Renderer/Core/Skybox.hpp>
+#include <Renderer/Core/PostProcess.hpp>
 #include <Renderer/Core/Camera.hpp>
 #include <Renderer/Core/Light.hpp>
 #include <Renderer/Utils/MeshCreator.hpp>
@@ -83,8 +84,13 @@ static std::vector<Renderer::Mesh> meshes;
 static std::map<std::string, Renderer::Shader> shaders;
 static std::map<std::string, Renderer::Texture> textures;
 static std::vector<Renderer::RenderCommand> renderCommands;
+
 static Renderer::Camera *camera = nullptr;
 static Renderer::Skybox skybox;
+static std::vector<glm::vec3> areas = {
+  {0,0,0}, {7.5f,0,0}
+};
+
 
 static bool paused = false;
 static int  speed  = 100; //percentage
@@ -143,55 +149,6 @@ void ToggleBorderlessFullscreen(sf::RenderWindow &w) {
   s_borderless = !s_borderless;
 }
 
-
-static GLuint fbo, vao;
-static Renderer::Texture colorTex, depthTex;
-static glm::ivec2 postSize;
-static void resizePost(const glm::ivec2 _size) {
-  postSize = _size;
-
-  colorTex = Renderer::Texture(postSize, GL_RGBA8, 1);
-  depthTex = Renderer::Texture(postSize, GL_DEPTH_COMPONENT24, 1);
-
-  glNamedFramebufferTexture(fbo, GL_COLOR_ATTACHMENT0, colorTex.getID(), 0);
-  glNamedFramebufferTexture(fbo, GL_DEPTH_ATTACHMENT,  depthTex.getID(), 0);
-  if(glCheckNamedFramebufferStatus(fbo, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-    std::cout << "[POST PROCESS ERROR]: Post process framebuffer is incomplete\n";
-  }
-}
-static void initPost(const glm::ivec2 _size) {
-  glCreateFramebuffers(1, &fbo);
-  glCreateVertexArrays(1, &vao);
-
-  resizePost(_size);
-}
-static void beginPost() {
-  glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-  glViewport(0,0, postSize.x,postSize.y);
-  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-}
-static void endPost(Renderer::Shader *_shader, Renderer::Camera *_camera, float _t) {
-  glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-  glBindFramebuffer(GL_FRAMEBUFFER, 0);
-  glViewport(0,0, Renderer::Core::windowSize.x, Renderer::Core::windowSize.y);
-  glDisable(GL_DEPTH_TEST);
-
-  colorTex.bindUnit(1);
-  depthTex.bindUnit(2);
-
-  _shader->use();
-  _shader->setUniform("uColor", 1);
-  _shader->setUniform("uDepth", 2);
-  _shader->setUniform("uViewSize", glm::vec2{Renderer::Core::windowSize});
-  _shader->setUniform("uCameraWorldPos", _camera->transform.position);
-  _shader->setUniform("uTime", _t);
-
-  glBindVertexArray(vao);
-  glDrawArrays(GL_TRIANGLES, 0, 3);
-
-  glEnable(GL_DEPTH_TEST);
-}
-
 static Renderer::Texture whiteTex;
 static Renderer::Texture earthTex;
 
@@ -202,7 +159,6 @@ static bool uvView = false;
 static void init_renderer() {
   Renderer::Core::init(true);
   Renderer::Core::window->setActive(true);
-  initPost(Renderer::Core::windowSize);
 
   shaders["Unlit"] = Renderer::Shader("Unlit");
   shaders["Lit"] = Renderer::Shader("Lit");
@@ -437,13 +393,18 @@ int main(int argc, char *argv[]) {
   init_ui();
 
 
-  static Renderer::Light light(glm::vec3{-1.5f,1,-1.5f}, glm::vec4{1,1,1,1});
+  static std::vector<Renderer::Light> lights = {
+    Renderer::Light(areas[0] + glm::vec3{-1.5f,1, 1.5f}, glm::vec4{1,1,1,1}),
+    Renderer::Light(areas[0] + glm::vec3{-1.5f,1,-1.5f}, glm::vec4{1,1,1,1}),
+    Renderer::Light(areas[0] + glm::vec3{ 1.5f,1,-1.5f}, glm::vec4{1,1,1,1}),
+    Renderer::Light(areas[0] + glm::vec3{ 1.5f,1, 1.5f}, glm::vec4{1,1,1,1}),
 
-  shaders["Lit"].use();  
-  const std::string prefix = "uLights[0].";
-  shaders["Lit"].setUniform(prefix + "position", light.transform.position);
-  shaders["Lit"].setUniform(prefix + "color", light.color);
-  shaders["Lit"].setUniform(prefix + "radius", light.radius);
+    Renderer::Light(areas[1] + glm::vec3{0,1,0}, glm::vec4{1,0,0,1}),
+    Renderer::Light(areas[1] + glm::vec3{0,1,0}, glm::vec4{0,1,0,1}),
+    Renderer::Light(areas[1] + glm::vec3{0,1,0}, glm::vec4{0,0,1,1}),
+    Renderer::Light(areas[1] + glm::vec3{0,1,0}, glm::vec4{1,1,1,1}),
+  };
+  for(int i = 0; i < 4; i++) lights[i].radius = 10;
 
 
   if constexpr(false) { //Flip Images Horizontaly
@@ -476,10 +437,7 @@ int main(int argc, char *argv[]) {
       const auto &event = *eventOpt;
 
       if(event.is<sf::Event::Closed>()) Renderer::Core::window->close();
-      else if(const auto *resized = event.getIf<sf::Event::Resized>()) {
-        Renderer::Core::UpdateWindowSize();
-        resizePost(Renderer::Core::windowSize);
-      }
+      else if(const auto *resized = event.getIf<sf::Event::Resized>()) Renderer::Core::UpdateWindowSize();
       else if(event.is<sf::Event::FocusLost>()) User::HandleFocusLost();
 
       else if(const auto *keyPressed = event.getIf<sf::Event::KeyPressed>()) {
@@ -506,7 +464,7 @@ int main(int argc, char *argv[]) {
     }
 
     static float t = 0;
-    t += System::deltaTime;
+    if(paused == false) t += System::deltaTime;
 
     { //Update
       System::update();
@@ -555,6 +513,16 @@ int main(int argc, char *argv[]) {
         }
       } //Shader Uniforms
 
+      { //Lighting
+        shaders["Lit"].use();
+        for(int i = 0; i < lights.size(); i++) {
+          const std::string prefix = "uLights[" + std::to_string(i) + "].";
+          shaders["Lit"].setUniform(prefix + "position", lights[i].transform.position);
+          shaders["Lit"].setUniform(prefix + "color", lights[i].color);
+          shaders["Lit"].setUniform(prefix + "radius", lights[i].radius);
+        }
+      } //Lighting
+
       if(grabbedWindow != nullptr) {
         const sf::Vector2f mousePos = sf::Vector2f{
           static_cast<float>(User::Cursor::position.x),
@@ -573,6 +541,9 @@ int main(int argc, char *argv[]) {
         shaders["Lit"].use();
         shaders["Lit"].setUniform("uNormalView", normalView);
         shaders["Lit"].setUniform("uUVView", uvView);
+        shaders["Grass"].use();
+        shaders["Grass"].setUniform("uNormalView", normalView);
+        shaders["Grass"].setUniform("uUVView", uvView);
 
         const float fps = (System::deltaTime > 0.0f) ? (1.0f / System::deltaTime) : 0.0f;
         if(speedText)     speedText->setString("Speed:  " + std::to_string(speed) + "%");
@@ -591,7 +562,15 @@ int main(int argc, char *argv[]) {
         if(sidePanel) sidePanel->setPosition({panelX, 28.f});
       } // Live UI updates
 
-      if(paused == false) UpdateMeshShowcase(System::deltaTime * (speed / 100.0f));
+      if(paused == false) {
+        UpdateMeshShowcase(System::deltaTime * (speed / 100.0f));
+
+        for(int i = 4; i < lights.size(); i++) {
+          float lightT = t + glm::two_pi<float>() * (i - 4) / 4.0f;
+
+          lights[i].transform.position = areas[1] + glm::vec3{glm::cos(lightT) * 1.5f, 1, -glm::sin(lightT) * 1.5f};
+        }
+      }
     } //Update
     { //Render
       Renderer::Core::clear();
@@ -613,24 +592,34 @@ int main(int argc, char *argv[]) {
           glPolygonMode(GL_FRONT_AND_BACK, wireframeMode? GL_LINE : GL_FILL);
         } //GL Init
 
-        if(doPost) beginPost();
-        skybox.draw(&shaders["Skybox"], camera);
+        if(doPost) Renderer::PostProcess::start();
+        if(normalView == false && uvView == false) skybox.draw(&shaders["Skybox"], camera);
 
         ExecuteRenderCommands();
 
         { //Draw Lights
+          GLint polygonMode[2];
+          glGetIntegerv(GL_POLYGON_MODE, polygonMode);
+          glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+
           glDisable(GL_DEPTH_TEST);
           Renderer::Mesh mesh = Renderer::MeshCreator::UVSphere(.1f, 8,8);
-          Renderer::MeshCreator::SetMeshColor(mesh, light.color);
 
           Renderer::RenderCommand drawLight;
           drawLight.mesh = &mesh;
           drawLight.shader = &shaders["Unlit"];
-          drawLight.transform = light.transform;
-          drawLight.draw();
+
+          for(const Renderer::Light &light : lights) {
+            Renderer::MeshCreator::SetMeshColor(mesh, light.color);
+
+            drawLight.transform = light.transform;
+            drawLight.draw();
+          }
+
+          glPolygonMode(GL_FRONT_AND_BACK, polygonMode[1]);
         } //Draw Lights
 
-        if(doPost) endPost(&shaders["PostProcess"], camera, t);
+        if(doPost) Renderer::PostProcess::finish(&shaders["PostProcess"], camera, t);
       } //Scene
       { //UI
         { //GL Init
@@ -663,9 +652,6 @@ int main(int argc, char *argv[]) {
 
   if(camera != nullptr) delete camera;
   Renderer::Core::end();
-
-  glDeleteFramebuffers(1, &fbo);
-  glDeleteVertexArrays(1, &vao);
 
   UI::Core::end();
 

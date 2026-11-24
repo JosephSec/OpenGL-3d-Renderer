@@ -3,11 +3,19 @@ in vec4 vColor;
 in vec2 vUV;
 in vec3 vNormal;
 
-out vec4 fragColor;
+layout (location = 0) out vec4 outColor;
+layout (location = 1) out vec4 outNormal;
 
 uniform sampler2D uAlbedoTex;
 
 
+uniform bool uNormalView;
+uniform bool uUVView;
 void main() {
-  fragColor = texture(uAlbedoTex, vUV) * vColor;
+  outNormal = vec4(normalize(vNormal), 1);
+
+       if(uNormalView) outColor = outNormal;
+  else if(uUVView)     outColor = vec4(vUV, 0, 1);
+  
+  else outColor = texture(uAlbedoTex, vUV) * vColor;
 }

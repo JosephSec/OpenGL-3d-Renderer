@@ -1,6 +1,8 @@
 #include <Renderer/Core.hpp>
 using namespace Renderer;
 
+#include <Renderer/Core/PostProcess.hpp>
+
 #include <Renderer/Hardware/GPU.hpp>
 #include <Renderer/Hardware/Monitor.hpp>
 
@@ -13,7 +15,7 @@ sf::RenderWindow *Core::window;
 glm::ivec2 Core::windowSize;
 
 
-void Core::init(bool _enableVSync) {
+void Core::init(bool _enableVSync, bool _initPost) {
   window = new sf::RenderWindow(sf::VideoMode({800,600}), "3D Rendering Library");
   window->setVerticalSyncEnabled(_enableVSync);
   windowSize = glm::ivec2{window->getSize().x, window->getSize().y};
@@ -28,6 +30,8 @@ void Core::init(bool _enableVSync) {
   glEnable(GL_CULL_FACE);
   glFrontFace(GL_CW);
   glCullFace(GL_BACK);
+
+  if(_initPost) PostProcess::init(windowSize);
 }
 
 void Core::UpdateWindowSize() {
@@ -36,6 +40,8 @@ void Core::UpdateWindowSize() {
   window->setView(sf::View(sf::FloatRect{{0,0}, {static_cast<float>(windowSize.x),static_cast<float>(windowSize.y)}}));
 
   glViewport(0,0, windowSize.x,windowSize.y);
+
+  PostProcess::resize(Core::windowSize);
 }
 
 void Core::clear() {
@@ -46,5 +52,6 @@ void Core::display() {
 }
 
 void Core::end() {
+  PostProcess::end();
   delete window;
 }

@@ -1,9 +1,11 @@
 #pragma once
 
-#include <GL/glew.h>
+#include <Renderer/API.hpp>
 
 #include <Renderer/Core/Mesh.hpp>
 #include <Renderer/Core/Transform.hpp>
+
+#include <GL/glew.h>
 
 
 namespace Renderer {

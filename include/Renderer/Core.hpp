@@ -12,7 +12,7 @@
 namespace Renderer {
   class RENDER3D_API Core {
   public:
-    static void init(bool _enableVSync = true);
+    static void init(bool _enableVSync = true, bool _initPost = true);
 
     static void UpdateWindowSize();
 

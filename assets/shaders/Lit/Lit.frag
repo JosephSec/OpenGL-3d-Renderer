@@ -4,7 +4,8 @@ in vec4 vColor;
 in vec2 vUV;
 in vec3 vNormal;
 
-out vec4 fragColor;
+layout (location = 0) out vec4 outColor;
+layout (location = 1) out vec4 outNormal;
 
 uniform sampler2D uAlbedoTex;
 
@@ -28,8 +29,10 @@ uniform Light uLights[MAX_LIGHTS];
 uniform bool uNormalView;
 uniform bool uUVView;
 void main() {
-       if(uNormalView) fragColor = vec4(vNormal, 1);
-  else if(uUVView)     fragColor = vec4(vUV, 0, 1);
+  outNormal = vec4(normalize(vNormal), 1);
+
+       if(uNormalView) outColor = vec4(vNormal, 1);
+  else if(uUVView)     outColor = vec4(vUV, 0, 1);
 
   else {
     vec3 totalLight = vec3(0);
@@ -41,8 +44,7 @@ void main() {
 
       totalLight += uLights[i].color.rgb * (1 - (dist / uLights[i].radius)) * d;
     }
-    // totalLight = clamp(totalLight, 0, 1);
 
-    fragColor = texture(uAlbedoTex, vUV) * vColor * vec4(totalLight, 1);
+    outColor = texture(uAlbedoTex, vUV) * vColor * vec4(totalLight, 1);
   }
 }

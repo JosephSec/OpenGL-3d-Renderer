@@ -8,8 +8,11 @@ using namespace Renderer;
 // static std::map<std::string, Renderer::Shader> shaders;
 // static std::map<std::string, Renderer::Texture> textures;
 // static std::vector<Renderer::RenderCommand> renderCommands;
+
 // static Renderer::Camera *camera = nullptr;                                                                           
 // static Renderer::Skybox skybox;
+// static std::vector<glm::vec3> areas;
+
 //before .inl
 
 
@@ -44,49 +47,59 @@ static void SetCullBackFace(bool _doCulling) {
 
 
 static void LoadMeshShowcase() {
-  //Ground | 3D | 2D | Gizmos | Test | Total
-  //1      | 3  | 3  | 3      | 1    | 11
+  //Grounds | 3D | 2D | Gizmos | Test | Total
+  //2       | 3  | 3  | 3      | 2    | 13
   
-  ReserveScene(11);
+  ReserveScene(13);
+
+  
+  textures.insert({
+    "Dirt-Block",
+    SFImageToTexture(System::PATH+"/assets/textures/dirt_block.png")
+  });
 
 
-  //Ground (1)
-  AddObject(MeshCreator::Quad(), Transform({0,-1,0}, glm::quat(), {20,1,20}), "Unlit", GL_TRIANGLES);
-  SetColor({.25f,.18f,.12f, 1});
-  //Ground (1)
+  { //Grounds (2)
+    AddObject(MeshCreator::Quad(), Transform(areas[0] + glm::vec3{0,-1,0}, glm::quat(), {5,1,5}), "Lit", GL_TRIANGLES);
+    SetColor({0,0,0,1});
+    
+    AddObject(MeshCreator::Quad(), Transform(areas[1] + glm::vec3{0,-1,0}, glm::quat(), {5,1,5}), "Lit", GL_TRIANGLES);
+    SetColor({.25f,.18f,.12f, 1});
+  } //Grounds (2)
 
   { //3D (3)
-    AddObject(MeshCreator::Cube(), Transform({-1.5f,0,0}), "Lit", GL_TRIANGLES);
+    AddObject(MeshCreator::Cube(), Transform(areas[0] + glm::vec3{-1.5f,0,1.5f}), "Lit", GL_TRIANGLES);
     SetColor({1,0,0,1});
-    
-    AddObject(MeshCreator::Cylinder(), Transform({-1.5f,0,-1.5f}), "Lit", GL_TRIANGLES);
+    SetAlbedoTex("Dirt-Block");
+
+    AddObject(MeshCreator::Cylinder(), Transform(areas[0] + glm::vec3{-1.5f,0,0}), "Lit", GL_TRIANGLES);
     SetColor({0,1,0,1});
     
-    AddObject(MeshCreator::UVSphere(), Transform({-1.5f,0,-3}), "Lit", GL_TRIANGLES);
+    AddObject(MeshCreator::UVSphere(), Transform(areas[0] + glm::vec3{-1.5f,0,-1.5f}), "Lit", GL_TRIANGLES);
     SetColor({0,0,1,1});
   } //3D (3)
   { //2D (3)
-    AddObject(MeshCreator::Quad(), Transform({0,0,0}), "Unlit", GL_TRIANGLES);
+    AddObject(MeshCreator::Quad(), Transform(areas[0] + glm::vec3{0,0,1.5f}), "Unlit", GL_TRIANGLES);
     SetColor({1,0,0,1});
     
-    AddObject(MeshCreator::Circle(), Transform({0,0,-1.5f}), "Unlit", GL_TRIANGLES);
+    AddObject(MeshCreator::Circle(), Transform(areas[0] + glm::vec3{0,0,0}), "Unlit", GL_TRIANGLES);
     SetColor({0,1,0,1});
     
-    AddObject(MeshCreator::Triangle(), Transform({0,0,-3}), "Unlit", GL_TRIANGLES);
+    AddObject(MeshCreator::Triangle(), Transform(areas[0] + glm::vec3{0,0,-1.5f}), "Unlit", GL_TRIANGLES);
     SetColor({0,0,1,1});
   } //2D (3)
   { //Gizmos (3)
-    AddObject(MeshCreator::WireCube(), Transform({1.5f,0,0}), "Unlit", GL_LINES);
+    AddObject(MeshCreator::WireCube(), Transform(areas[0] + glm::vec3{1.5f,0,1.5f}), "Unlit", GL_LINES);
     SetColor({1,0,0,1});
 
-    AddObject(MeshCreator::WireCircle(), Transform({1.5f,0,-1.5f}), "Unlit", GL_LINES);
+    AddObject(MeshCreator::WireCircle(), Transform(areas[0] + glm::vec3{1.5f,0,0}), "Unlit", GL_LINES);
     SetColor({0,1,0,1});
 
-    AddObject(MeshCreator::WireSphere(), Transform({1.5f,0,-3}), "Unlit", GL_LINES);
+    AddObject(MeshCreator::WireSphere(), Transform(areas[0] + glm::vec3{1.5f,0,-1.5f}), "Unlit", GL_LINES);
     SetColor({0,0,1,1});
   } //Gizmos (3)
 
-  { //Test (1)
+  { //Test (2)
     Renderer::Mesh blade; {
       blade();
 
@@ -125,9 +138,9 @@ static void LoadMeshShowcase() {
       blade.setIndices(indices);
 
       // Random scatter
-      static constexpr glm::vec2 area     = glm::vec2{20, 20};
+      static constexpr glm::vec2 area     = glm::vec2{5, 5};
       static constexpr int       density  = 50;
-      static const     glm::vec3 position = glm::vec3{0, -1, 0};
+      static const     glm::vec3 position = areas[1] + glm::vec3{0,-1,0};
 
       const int count = static_cast<int>(area.x * density * area.y * density);
 
@@ -148,9 +161,13 @@ static void LoadMeshShowcase() {
 
       blade.setInstances(instances);
     }
-    AddObject(std::move(blade), Transform({-5, 0,-5}), "Grass", GL_TRIANGLES);
+    AddObject(std::move(blade), Transform(areas[1] + glm::vec3{0,0,0}), "Grass", GL_TRIANGLES);
     SetCullBackFace(false);
     SetColor({0,1,0,1});
+
+    
+    AddObject(MeshCreator::Cube(), Transform(areas[1] + glm::vec3{0,-.5f,0}), "Lit", GL_TRIANGLES);
+    SetAlbedoTex("Dirt-Block");
   } //Test (1)
 }
 static void UpdateMeshShowcase(float _dt) {
@@ -162,18 +179,9 @@ static void UpdateMeshShowcase(float _dt) {
 
   const float angle = glm::radians(90 * _t);
   const glm::vec3 axis = glm::vec3{0,1,0};
-  for(size_t i = 1; i < renderCommands.size(); i++) {
+  for(size_t i = 2; i < renderCommands.size() - 1; i++) {
     renderCommands[i].transform.rotation = glm::angleAxis(angle, axis);
   }
-
-  // renderCommands.back().mesh->editInstances([&](auto instances) {
-  //   for(glm::mat4 &instance : instances) {
-  //     Transform t = Transform(instance);
-  //     t.rotation = glm::angleAxis(angle, axis);
-  //     instance = t.getModelMatrix();
-  //   }
-  //   return instances;
-  // });
 }
 
 static void LoadTestScene() {
