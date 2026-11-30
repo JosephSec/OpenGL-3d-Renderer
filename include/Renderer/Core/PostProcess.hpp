@@ -15,8 +15,9 @@ namespace Renderer {
     static GLuint fbo;
     static GLuint vao;
     static Renderer::Texture colorTex;
-    static Renderer::Texture depthTex;
     static Renderer::Texture normalTex;
+    static Renderer::Texture uvTex;
+    static Renderer::Texture depthTex;
     static glm::ivec2 postSize;
 
   public:

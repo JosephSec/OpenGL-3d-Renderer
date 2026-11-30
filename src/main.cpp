@@ -156,6 +156,7 @@ static bool wireframeMode = false;
 static bool doPost = false;
 static bool normalView = false;
 static bool uvView = false;
+static bool depthView = false;
 static void init_renderer() {
   Renderer::Core::init(true);
   Renderer::Core::window->setActive(true);
@@ -214,6 +215,7 @@ static void init_ui() {
     { "Paused",       &paused        },
     { "Normal View",  &normalView    },
     { "UV View",      &uvView        },
+    { "Depth View",   &depthView     },
   };
 
   const float CONTROLS_START = 26.f;
@@ -384,7 +386,14 @@ int main(int argc, char *argv[]) {
     while(const auto &eventOpt = Renderer::Core::window->pollEvent()) {
       const auto &event = *eventOpt;
 
-      if(event.is<sf::Event::Closed>()) Renderer::Core::window->close();
+      if(event.is<sf::Event::Closed>()) {
+        Renderer::Core::window->close();
+
+        if(camera != nullptr) delete camera;
+        Renderer::Core::end();
+
+        UI::Core::end();
+      }
       else if(const auto *resized = event.getIf<sf::Event::Resized>()) Renderer::Core::UpdateWindowSize();
       else if(event.is<sf::Event::FocusLost>()) User::HandleFocusLost();
 
@@ -483,15 +492,27 @@ int main(int argc, char *argv[]) {
       UI::Core::update(System::deltaTime);
 
       { // Live UI updates
-        shaders["Unlit"].use();
-        shaders["Unlit"].setUniform("uNormalView", normalView);
-        shaders["Unlit"].setUniform("uUVView", uvView);
-        shaders["Lit"].use();
-        shaders["Lit"].setUniform("uNormalView", normalView);
-        shaders["Lit"].setUniform("uUVView", uvView);
-        shaders["Grass"].use();
-        shaders["Grass"].setUniform("uNormalView", normalView);
-        shaders["Grass"].setUniform("uUVView", uvView);
+        static int renderMode = 0;
+        static bool* renderModes[3] = {&normalView, &uvView, &depthView};
+
+        int nextMode = 0;
+        for(int i = 0; i < 3; i++) {
+          if((*renderModes[i]) == false || (i + 1) == renderMode) continue;
+
+          nextMode = i + 1;
+          break;
+        }
+
+        if(nextMode == 0 && renderMode > 0 && (*renderModes[renderMode - 1])) nextMode = renderMode;
+
+        if(nextMode != renderMode) {
+          renderMode = nextMode;
+          for(int i = 0; i < 3; i++) (*renderModes[i]) = ((i + 1) == renderMode);
+        }
+
+        shaders["PostProcess"].use();
+        shaders["PostProcess"].setUniform("uRenderMode", renderMode);
+        shaders["PostProcess"].setUniform("uDoPost", doPost);
 
         const float fps = (System::deltaTime > 0.0f) ? (1.0f / System::deltaTime) : 0.0f;
         if(speedText)     speedText->setString("Speed:  " + std::to_string(speed) + "%");
@@ -540,7 +561,7 @@ int main(int argc, char *argv[]) {
           glPolygonMode(GL_FRONT_AND_BACK, wireframeMode? GL_LINE : GL_FILL);
         } //GL Init
 
-        if(doPost) Renderer::PostProcess::start();
+        Renderer::PostProcess::start();
         if(normalView == false && uvView == false) skybox.draw(&shaders["Skybox"], camera);
 
         ExecuteRenderCommands();
@@ -567,7 +588,7 @@ int main(int argc, char *argv[]) {
           glPolygonMode(GL_FRONT_AND_BACK, polygonMode[1]);
         } //Draw Lights
 
-        if(doPost) Renderer::PostProcess::finish(&shaders["PostProcess"], camera, t);
+        Renderer::PostProcess::finish(&shaders["PostProcess"], camera, t);
       } //Scene
       { //UI
         { //GL Init
@@ -597,11 +618,6 @@ int main(int argc, char *argv[]) {
       Renderer::Core::display();
     } //Render
   }
-
-  if(camera != nullptr) delete camera;
-  Renderer::Core::end();
-
-  UI::Core::end();
 
   return 0;
 }

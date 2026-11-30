@@ -10,8 +10,9 @@ using namespace Renderer;
 GLuint PostProcess::fbo;
 GLuint PostProcess::vao;
 Renderer::Texture PostProcess::colorTex;
-Renderer::Texture PostProcess::depthTex;
 Renderer::Texture PostProcess::normalTex;
+Renderer::Texture PostProcess::uvTex;
+Renderer::Texture PostProcess::depthTex;
 glm::ivec2 PostProcess::postSize;
 
 
@@ -32,10 +33,12 @@ void PostProcess::start() {
 
   const float clearColor[4] = {0,0,0,1};
   const float clearNormal[4] = {0,0,0,0};
+  const float clearUV[4] = {0,0,0,0};
   const float clearDepth = 1;
 
   glClearNamedFramebufferfv(fbo, GL_COLOR, 0, clearColor);
   glClearNamedFramebufferfv(fbo, GL_COLOR, 1, clearNormal);
+  glClearNamedFramebufferfv(fbo, GL_COLOR, 2, clearUV);
   glClearNamedFramebufferfv(fbo, GL_DEPTH, 0, &clearDepth);
 
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -47,13 +50,15 @@ void PostProcess::finish(Renderer::Shader *_shader, Renderer::Camera *_camera, f
   glDisable(GL_DEPTH_TEST);
 
   colorTex.bindUnit(1);
-  depthTex.bindUnit(2);
-  normalTex.bindUnit(3);
+  normalTex.bindUnit(2);
+  uvTex.bindUnit(3);
+  depthTex.bindUnit(4);
 
   _shader->use();
   _shader->setUniform("uColor", 1);
-  _shader->setUniform("uDepth", 2);
-  _shader->setUniform("uNormal", 3);
+  _shader->setUniform("uNormal", 2);
+  _shader->setUniform("uUV", 3);
+  _shader->setUniform("uDepth", 4);
   _shader->setUniform("uViewSize", glm::vec2{Renderer::Core::windowSize});
   _shader->setUniform("uCameraWorldPos", _camera->transform.position);
   _shader->setUniform("uTime", _t);
@@ -68,15 +73,17 @@ void PostProcess::resize(const glm::ivec2 _size) {
   postSize = _size;
 
   colorTex  = Renderer::Texture(postSize, GL_RGBA8, 1);
-  depthTex  = Renderer::Texture(postSize, GL_DEPTH_COMPONENT24, 1);
   normalTex = Renderer::Texture(postSize, GL_RGBA16F, 1);
+  uvTex     = Renderer::Texture(postSize, GL_RGBA16F, 1);
+  depthTex  = Renderer::Texture(postSize, GL_DEPTH_COMPONENT24, 1);
 
   glNamedFramebufferTexture(fbo, GL_COLOR_ATTACHMENT0, colorTex.getID(),  0);
-  glNamedFramebufferTexture(fbo, GL_DEPTH_ATTACHMENT,  depthTex.getID(),  0);
   glNamedFramebufferTexture(fbo, GL_COLOR_ATTACHMENT1, normalTex.getID(), 0);
+  glNamedFramebufferTexture(fbo, GL_COLOR_ATTACHMENT2, uvTex.getID(),     0);
+  glNamedFramebufferTexture(fbo, GL_DEPTH_ATTACHMENT,  depthTex.getID(),  0);
 
-  GLenum attachments[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
-  glNamedFramebufferDrawBuffers(fbo, 2, attachments);
+  GLenum attachments[3] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2};
+  glNamedFramebufferDrawBuffers(fbo, 3, attachments);
 
   if(glCheckNamedFramebufferStatus(fbo, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
     std::cout << "[POST PROCESS ERROR]: Post process framebuffer is incomplete\n";
