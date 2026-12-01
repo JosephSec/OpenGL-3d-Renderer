@@ -84,6 +84,7 @@ static std::vector<Renderer::Mesh> meshes;
 static std::map<std::string, Renderer::Shader> shaders;
 static std::map<std::string, Renderer::Texture> textures;
 static std::vector<Renderer::RenderCommand> renderCommands;
+static std::vector<Renderer::Light> lights;
 
 static Renderer::Camera *camera = nullptr;
 static Renderer::Skybox skybox;
@@ -179,7 +180,7 @@ static void init_renderer() {
   whiteTex.uploadImage(pixels.data(), GL_RGBA, GL_FLOAT, 0);
   whiteTex.bindUnit(10);
 
-  LoadMeshShowcase();
+  LoadMinecraftScene();
 }
 
 
@@ -343,20 +344,6 @@ int main(int argc, char *argv[]) {
   init_ui();
 
 
-  static std::vector<Renderer::Light> lights = {
-    Renderer::Light(areas[0] + glm::vec3{-1.5f,1, 1.5f}, glm::vec4{1,1,1,1}),
-    Renderer::Light(areas[0] + glm::vec3{-1.5f,1,-1.5f}, glm::vec4{1,1,1,1}),
-    Renderer::Light(areas[0] + glm::vec3{ 1.5f,1,-1.5f}, glm::vec4{1,1,1,1}),
-    Renderer::Light(areas[0] + glm::vec3{ 1.5f,1, 1.5f}, glm::vec4{1,1,1,1}),
-
-    Renderer::Light(areas[1] + glm::vec3{0,1,0}, glm::vec4{1,0,0,1}),
-    Renderer::Light(areas[1] + glm::vec3{0,1,0}, glm::vec4{0,1,0,1}),
-    Renderer::Light(areas[1] + glm::vec3{0,1,0}, glm::vec4{0,0,1,1}),
-    Renderer::Light(areas[1] + glm::vec3{0,1,0}, glm::vec4{1,1,1,1}),
-  };
-  for(int i = 0; i < 4; i++) lights[i].radius = 10;
-
-
   if constexpr(false) { //Flip Images Horizontaly
     const std::vector<std::filesystem::path> files = {
       System::PATH+"/assets/textures/space/earth/day.jpg",
@@ -478,6 +465,14 @@ int main(int argc, char *argv[]) {
           shaders["Lit"].setUniform(prefix + "color", lights[i].color);
           shaders["Lit"].setUniform(prefix + "radius", lights[i].radius);
         }
+
+        shaders["Grass"].use();
+        for(int i = 0; i < lights.size(); i++) {
+          const std::string prefix = "uLights[" + std::to_string(i) + "].";
+          shaders["Grass"].setUniform(prefix + "position", lights[i].transform.position);
+          shaders["Grass"].setUniform(prefix + "color", lights[i].color);
+          shaders["Grass"].setUniform(prefix + "radius", lights[i].radius);
+        }
       } //Lighting
 
       if(grabbedWindow != nullptr) {
@@ -532,13 +527,7 @@ int main(int argc, char *argv[]) {
       } // Live UI updates
 
       if(paused == false) {
-        UpdateMeshShowcase(System::deltaTime * (speed / 100.0f));
-
-        for(int i = 4; i < lights.size(); i++) {
-          float lightT = t + glm::two_pi<float>() * (i - 4) / 4.0f;
-
-          lights[i].transform.position = areas[1] + glm::vec3{glm::cos(lightT) * 1.5f, 1, -glm::sin(lightT) * 1.5f};
-        }
+        UpdateMinecraftScene(System::deltaTime * (speed / 100.0f));
       }
     } //Update
     { //Render
@@ -566,6 +555,8 @@ int main(int argc, char *argv[]) {
 
         ExecuteRenderCommands();
 
+        Renderer::PostProcess::finish(&shaders["PostProcess"], camera, t);
+
         { //Draw Lights
           GLint polygonMode[2];
           glGetIntegerv(GL_POLYGON_MODE, polygonMode);
@@ -587,8 +578,6 @@ int main(int argc, char *argv[]) {
 
           glPolygonMode(GL_FRONT_AND_BACK, polygonMode[1]);
         } //Draw Lights
-
-        Renderer::PostProcess::finish(&shaders["PostProcess"], camera, t);
       } //Scene
       { //UI
         { //GL Init

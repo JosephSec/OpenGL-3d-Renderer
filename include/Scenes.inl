@@ -2,12 +2,16 @@
 #include <Renderer/Utils/MeshCreator.hpp>
 using namespace Renderer;
 
+#include <random>
+#include <chrono>
+
 
 //before .inl
 // static std::vector<Renderer::Mesh> meshes;
 // static std::map<std::string, Renderer::Shader> shaders;
 // static std::map<std::string, Renderer::Texture> textures;
 // static std::vector<Renderer::RenderCommand> renderCommands;
+// static std::vector<Renderer::Lights> lights;
 
 // static Renderer::Camera *camera = nullptr;                                                                           
 // static Renderer::Skybox skybox;
@@ -52,6 +56,19 @@ static void LoadMeshShowcase() {
   
   ReserveScene(13);
 
+  lights = {
+    Renderer::Light(areas[0] + glm::vec3{-1.5f,1, 1.5f}, glm::vec4{1,1,1,1}),
+    Renderer::Light(areas[0] + glm::vec3{-1.5f,1,-1.5f}, glm::vec4{1,1,1,1}),
+    Renderer::Light(areas[0] + glm::vec3{ 1.5f,1,-1.5f}, glm::vec4{1,1,1,1}),
+    Renderer::Light(areas[0] + glm::vec3{ 1.5f,1, 1.5f}, glm::vec4{1,1,1,1}),
+
+    Renderer::Light(areas[1] + glm::vec3{0,1,0}, glm::vec4{1,0,0,1}),
+    Renderer::Light(areas[1] + glm::vec3{0,1,0}, glm::vec4{0,1,0,1}),
+    Renderer::Light(areas[1] + glm::vec3{0,1,0}, glm::vec4{0,0,1,1}),
+    Renderer::Light(areas[1] + glm::vec3{0,1,0}, glm::vec4{1,1,1,1}),
+  };
+  for(Renderer::Light &light : lights) light.radius = 10;
+
   
   textures.insert({
     "Dirt-Block",
@@ -62,7 +79,7 @@ static void LoadMeshShowcase() {
   { //Grounds (2)
     AddObject(MeshCreator::Quad(), Transform(areas[0] + glm::vec3{0,-1,0}, glm::quat(), {5,1,5}), "Lit", GL_TRIANGLES);
     SetColor({0,0,0,1});
-    
+
     AddObject(MeshCreator::Quad(), Transform(areas[1] + glm::vec3{0,-1,0}, glm::quat(), {5,1,5}), "Lit", GL_TRIANGLES);
     SetColor({.25f,.18f,.12f, 1});
   } //Grounds (2)
@@ -110,30 +127,34 @@ static void LoadMeshShowcase() {
 
       std::vector<Renderer::Mesh::Vertex> vertices;
 
-      // Tip — single point
-      vertices.push_back(Renderer::Mesh::Vertex{{0.f, scale, 0.f}});
+      vertices.push_back(Renderer::Mesh::Vertex{{0.f, scale, 0.f}, {1,1,1,1}, {0,0}, {0,0,1}});
 
       for(int i = 1; i <= segments; i++) {
-          const float t     = static_cast<float>(i) / static_cast<float>(segments);
-          const float h     = scale * (1.0f - t);        // height: scale → 0
-          const float w     = halfWidth * scale * t;     // taper: 0 at tip → full at base
-          const float curve = t * t * scale * 0.4f;     // subtle forward lean
+        const float t     = static_cast<float>(i) / static_cast<float>(segments);
+        const float h     = scale * (1.0f - t);        // height: scale → 0
+        const float w     = halfWidth * scale * t;     // taper: 0 at tip → full at base
+        const float curve = t * t * scale * 0.4f;      // subtle forward lean
+        
+        const float ny = 0.8f * t;
+        const float nz = 1.0f;
+        const float invLen = 1.0f / std::sqrt(ny * ny + nz * nz);
+        
+        const glm::vec3 normal{0.0f, ny * invLen, nz * invLen};
 
-          vertices.push_back(Renderer::Mesh::Vertex{{ w, h, curve}});
-          vertices.push_back(Renderer::Mesh::Vertex{{-w, h, curve}});
+        vertices.push_back(Renderer::Mesh::Vertex{{ w, h, curve}, {1,1,1,1}, {0,0}, normal});
+        vertices.push_back(Renderer::Mesh::Vertex{{-w, h, curve}, {1,1,1,1}, {0,0}, normal});
       }
 
       blade.setVertices(vertices);
 
-      // Build indices procedurally — tip triangle + one quad per remaining segment pair
-      std::vector<uint32_t> indices;
+      std::vector<Renderer::Mesh::Index> indices;
       indices.insert(indices.end(), {0u, 1u, 2u});
       for(int i = 1; i < segments; i++) {
-          const uint32_t r1l = 2 * i - 1;
-          const uint32_t r1r = 2 * i;
-          const uint32_t r2l = 2 * i + 1;
-          const uint32_t r2r = 2 * i + 2;
-          indices.insert(indices.end(), {r1r, r1l, r2l,  r1r, r2l, r2r});
+        const Renderer::Mesh::Index r1l = 2 * i - 1;
+        const Renderer::Mesh::Index r1r = 2 * i;
+        const Renderer::Mesh::Index r2l = 2 * i + 1;
+        const Renderer::Mesh::Index r2r = 2 * i + 2;
+        indices.insert(indices.end(), {r1r, r1l, r2l,  r1r, r2l, r2r});
       }
       blade.setIndices(indices);
 
@@ -153,38 +174,44 @@ static void LoadMeshShowcase() {
       instances.reserve(count);
 
       for(int i = 0; i < count; i++) {
-          instances.push_back(Transform(
-              position + glm::vec3{distX(rng), 0.f, distZ(rng)},
-              glm::angleAxis(distAngle(rng), glm::vec3{0, 1, 0})
-          ).getModelMatrix());
+        instances.push_back(Transform(
+          position + glm::vec3{distX(rng), 0.f, distZ(rng)},
+          glm::angleAxis(distAngle(rng), glm::vec3{0, 1, 0})
+        ).getModelMatrix());
       }
 
       blade.setInstances(instances);
     }
     AddObject(std::move(blade), Transform(areas[1] + glm::vec3{0,0,0}), "Grass", GL_TRIANGLES);
     SetCullBackFace(false);
-    SetColor({0,1,0,1});
+    SetColor({0.475f, 0.753f, 0.353f,1});
 
     
     AddObject(MeshCreator::Cube(), Transform(areas[1] + glm::vec3{0,-.5f,0}), "Lit", GL_TRIANGLES);
     SetAlbedoTex("Dirt-Block");
-  } //Test (1)
+  } //Test (2)
 }
 static void UpdateMeshShowcase(float _dt) {
-  static float _t = 0;
-  _t += _dt;
+  static float t = 0;
+  t += _dt;
   
   shaders["Grass"].use();
-  shaders["Grass"].setUniform("uT", _t);
+  shaders["Grass"].setUniform("uT", t);
 
-  const float angle = glm::radians(90 * _t);
+  const float angle = glm::radians(90 * t);
   const glm::vec3 axis = glm::vec3{0,1,0};
   for(size_t i = 2; i < renderCommands.size() - 1; i++) {
     renderCommands[i].transform.rotation = glm::angleAxis(angle, axis);
   }
+
+  for(int i = 4; i < lights.size(); i++) {
+    float lightT = t + glm::two_pi<float>() * (i - 4) / 4.0f;
+
+    lights[i].transform.position = areas[1] + glm::vec3{glm::cos(lightT) * 1.5f, 1, -glm::sin(lightT) * 1.5f};
+  }
 }
 
-static void LoadTestScene() {
+static void LoadSpaceScene() {
   static constexpr unsigned int RES_A = 40;
   static constexpr unsigned int RES_B = 30;
   static constexpr unsigned int RES_C = 20;
@@ -411,9 +438,9 @@ static void LoadTestScene() {
     SetColor(starColor);
   }
 }
-static void UpdateTestScene(float _dt) {
-  static float _t = 0;
-  _t += _dt;
+static void UpdateSpaceScene(float _dt) {
+  static float t = 0;
+  t += _dt;
 
   if (renderCommands.size() < 632) return;
 
@@ -433,8 +460,8 @@ static void UpdateTestScene(float _dt) {
   const float cometSpeed   =  0.08f;
 
   glm::quat flatRotation = glm::angleAxis(glm::radians(90.0f),  glm::vec3{1,0,0});
-  glm::quat selfSpin     = glm::angleAxis(glm::radians(45.0f * _t), glm::vec3{0,1,0});
-  glm::quat sunSpin      = glm::angleAxis(glm::radians( 8.0f * _t), glm::vec3{0,1,0});
+  glm::quat selfSpin     = glm::angleAxis(glm::radians(45.0f * t), glm::vec3{0,1,0});
+  glm::quat sunSpin      = glm::angleAxis(glm::radians( 8.0f * t), glm::vec3{0,1,0});
   glm::quat earthTilt    = glm::angleAxis(glm::radians(23.5f),  glm::vec3{0,0,1});
   glm::quat marsTilt     = glm::angleAxis(glm::radians(25.2f),  glm::vec3{0,0,1});
   glm::quat jupiterTilt  = glm::angleAxis(glm::radians( 3.1f),  glm::vec3{0,0,1});
@@ -450,34 +477,34 @@ static void UpdateTestScene(float _dt) {
   // ============================================================
   // 0. SUN — slow spin + subtle breathing pulse
   // ============================================================
-  float sunPulse = 1.0f + 0.015f * glm::sin(_t * 0.35f);
+  float sunPulse = 1.0f + 0.015f * glm::sin(t * 0.35f);
   renderCommands[0].transform.rotation = sunSpin;
   renderCommands[0].transform.scale    = glm::vec3(sunPulse);
 
   // ============================================================
   // 1-6. PLANETS
   // ============================================================
-  glm::vec3 mercuryPos = orbitPos(_t * mercurySpeed,  4.5f, 7.0f);
+  glm::vec3 mercuryPos = orbitPos(t * mercurySpeed,  4.5f, 7.0f);
   renderCommands[1].transform.position = mercuryPos;
   renderCommands[1].transform.rotation = selfSpin;
 
-  glm::vec3 venusPos = orbitPos(_t * venusSpeed, 6.5f, 3.4f);
+  glm::vec3 venusPos = orbitPos(t * venusSpeed, 6.5f, 3.4f);
   renderCommands[2].transform.position = venusPos;
   renderCommands[2].transform.rotation = selfSpin;
 
-  glm::vec3 earthPos = orbitPos(_t * earthSpeed, 9.0f, 1.0f);
+  glm::vec3 earthPos = orbitPos(t * earthSpeed, 9.0f, 1.0f);
   renderCommands[3].transform.position = earthPos;
   renderCommands[3].transform.rotation = earthTilt * selfSpin;
 
-  glm::vec3 marsPos = orbitPos(_t * marsSpeed, 12.0f, 1.85f);
+  glm::vec3 marsPos = orbitPos(t * marsSpeed, 12.0f, 1.85f);
   renderCommands[4].transform.position = marsPos;
   renderCommands[4].transform.rotation = marsTilt * selfSpin;
 
-  glm::vec3 jupiterPos = orbitPos(_t * jupiterSpeed, 18.0f, 1.3f);
+  glm::vec3 jupiterPos = orbitPos(t * jupiterSpeed, 18.0f, 1.3f);
   renderCommands[5].transform.position = jupiterPos;
   renderCommands[5].transform.rotation = jupiterTilt * selfSpin;
 
-  glm::vec3 saturnPos = orbitPos(_t * saturnSpeed, 25.0f, 2.5f);
+  glm::vec3 saturnPos = orbitPos(t * saturnSpeed, 25.0f, 2.5f);
   renderCommands[6].transform.position = saturnPos;
   renderCommands[6].transform.rotation = saturnTilt * selfSpin;
 
@@ -493,25 +520,25 @@ static void UpdateTestScene(float _dt) {
   // 12-15. MOONS
   // ============================================================
   // 12: Luna
-  float lunaAngle = _t * lunaSpeed;
+  float lunaAngle = t * lunaSpeed;
   renderCommands[12].transform.position = earthPos +
     glm::vec3(glm::cos(lunaAngle) * 1.4f, 0.0f, glm::sin(lunaAngle) * 1.4f);
   renderCommands[12].transform.rotation = selfSpin;
 
   // 13: Phobos (fast inner Mars moon)
-  float phobosAngle = _t * phobosSpeed;
+  float phobosAngle = t * phobosSpeed;
   renderCommands[13].transform.position = marsPos +
     glm::vec3(glm::cos(phobosAngle) * 0.65f, 0.0f, glm::sin(phobosAngle) * 0.65f);
   renderCommands[13].transform.rotation = selfSpin;
 
   // 14: Deimos (slower outer Mars moon)
-  float deimosAngle = _t * deimosSpeed;
+  float deimosAngle = t * deimosSpeed;
   renderCommands[14].transform.position = marsPos +
     glm::vec3(glm::cos(deimosAngle) * 1.0f, 0.05f, glm::sin(deimosAngle) * 1.0f);
   renderCommands[14].transform.rotation = selfSpin;
 
   // 15: Titan
-  float titanAngle = _t * titanSpeed;
+  float titanAngle = t * titanSpeed;
   renderCommands[15].transform.position = saturnPos +
     glm::vec3(glm::cos(titanAngle) * 2.8f, 0.0f, glm::sin(titanAngle) * 2.8f);
   renderCommands[15].transform.rotation = selfSpin;
@@ -520,7 +547,7 @@ static void UpdateTestScene(float _dt) {
   // 25. COMET — parametric ellipse (semi-major 22, semi-minor 10)
   // Tail (triangle long axis = +Y) points away from sun each frame
   // ============================================================
-  float cometAngle       = _t * cometSpeed;
+  float cometAngle       = t * cometSpeed;
   glm::vec3 cometPos     = {22.0f * glm::cos(cometAngle),
                              3.0f * glm::sin(cometAngle * 0.5f),
                             10.0f * glm::sin(cometAngle)};
@@ -637,5 +664,114 @@ static void UpdateTestScene(float _dt) {
       float fadeScale = glm::clamp(camDist / 25.0f, 0.05f, 1.0f);
       renderCommands[idx].transform.scale = glm::vec3(starBaseScale[i] * fadeScale);
     }
+  }
+}
+
+static void LoadMinecraftScene() {  
+  textures.insert({
+    "Dirt-Block",
+    SFImageToTexture(System::PATH+"/assets/textures/dirt_block.png")
+  });
+  
+  lights = {
+    Renderer::Light(glm::vec3{0,1,0}, glm::vec4{1,0,0,1}),
+    Renderer::Light(glm::vec3{0,1,0}, glm::vec4{0,1,0,1}),
+    Renderer::Light(glm::vec3{0,1,0}, glm::vec4{0,0,1,1}),
+    Renderer::Light(glm::vec3{0,1,0}, glm::vec4{1,1,1,1}),
+  };
+
+  {
+    struct MeshData {
+      std::vector<Renderer::Mesh::Vertex> vertices;
+      std::vector<Renderer::Mesh::Index> indices;
+    };
+
+    auto GenerateCube = [](MeshData &_meshData, const glm::vec3 _position) {
+      std::vector<glm::vec3> verts = {
+        _position + glm::vec3{-.5f,-.5f, .5f},
+        _position + glm::vec3{-.5f, .5f, .5f},
+        _position + glm::vec3{ .5f, .5f, .5f},
+        _position + glm::vec3{ .5f,-.5f, .5f},
+
+        _position + glm::vec3{-.5f,-.5f,-.5f},
+        _position + glm::vec3{-.5f, .5f,-.5f},
+        _position + glm::vec3{ .5f, .5f,-.5f},
+        _position + glm::vec3{ .5f,-.5f,-.5f},
+      };
+      std::vector<Mesh::Index> indices = {
+        0,1,2, 0,2,3, //+z
+        7,6,5, 7,5,4, //-z
+
+        0,3,7, 0,7,4, //-y
+        1,5,6, 1,6,2, //+y
+
+        0,4,5, 0,5,1, //-x
+        2,6,7, 2,7,3, //+x
+      };
+
+      std::vector<Mesh::Vertex> newVerts;
+      const std::vector<glm::vec3> faceNormals = {
+        { 0, 0, 1}, { 0, 0,-1},
+        { 0,-1, 0}, { 0, 1, 0},
+        {-1, 0, 0}, { 1, 0, 0}
+      };
+      const std::vector<glm::vec2> vertUVs = {
+        {0,0}, {0,1}, {1,1}, {0,0}, {1,1}, {1,0}
+      };
+      for(int i = 0; i < indices.size(); i++) {
+        newVerts.push_back(Mesh::Vertex{verts[indices[i]], {1,1,1,1}, vertUVs[i % 6], faceNormals[i / 6]});
+      }
+
+      for(int i = 0; i < indices.size(); i++) indices[i] = _meshData.indices.size() + i;
+
+      _meshData.vertices.insert(_meshData.vertices.begin(), newVerts.begin(), newVerts.end());
+      _meshData.indices.insert(_meshData.indices.begin(), indices.begin(), indices.end());
+    };
+
+    MeshData meshData;
+    static const glm::ivec3 chunkSize = {16,16,16};
+    std::vector<std::vector<std::vector<uint8_t>>> chunkData;
+    chunkData = std::vector<std::vector<std::vector<uint8_t>>>(chunkSize.x, std::vector<std::vector<uint8_t>>(chunkSize.y, std::vector<uint8_t>(chunkSize.z)));
+
+    std::mt19937 gen(std::chrono::high_resolution_clock::now().time_since_epoch().count());
+    std::uniform_int_distribution<uint8_t> genBlock(0,1);
+    for(int x = 0; x < chunkSize.x; x++) {
+      for(int y = 0; y < chunkSize.y; y++) {
+        for(int z = 0; z < chunkSize.z; z++) {
+          chunkData[x][y][z] = genBlock(gen);
+        }
+      }
+    }
+
+    for(int x = 0; x < chunkSize.x; x++) {
+      for(int y = 0; y < chunkSize.y; y++) {
+        for(int z = 0; z < chunkSize.z; z++) {
+          const uint8_t block = chunkData[x][y][z];
+
+          if(block == 0) continue;
+
+          GenerateCube(meshData, {x,y,z});
+        }
+      }
+    }
+
+    Renderer::Mesh mesh;
+    mesh();
+
+    mesh.setVertices(meshData.vertices, GL_STATIC_DRAW, false);
+    mesh.setIndices(meshData.indices, GL_STATIC_DRAW, false);
+
+    AddObject(std::move(mesh), Transform(), "Lit", GL_TRIANGLES);
+    SetAlbedoTex("Dirt-Block");
+  }
+}
+static void UpdateMinecraftScene(float _dt) {
+  static float t = 0;
+  t += _dt;
+
+  for(int i = 0; i < lights.size(); i++) {
+    float lightT = t + glm::two_pi<float>() * i / 4.0f;
+
+    lights[i].transform.position = glm::vec3{glm::cos(lightT) * 1.5f, 1, -glm::sin(lightT) * 1.5f};
   }
 }

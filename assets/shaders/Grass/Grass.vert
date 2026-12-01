@@ -7,6 +7,7 @@ layout (location = 3) in vec3 aNormal;
 layout (location = 4) in mat4 aModel;
 
 
+out vec3 vPosition;
 out vec4 vColor;
 out vec2 vUV;
 out vec3 vNormal;
@@ -28,6 +29,9 @@ void main() {
   vUV    = aUV;
 
   mat4 model = uInstanced ? aModel : uModel;
+  vec4 worldPos = model * vec4(aPosition, 1);
+
+  vPosition = worldPos.xyz;
   vNormal = normalize(transpose(inverse(mat3(model))) * aNormal);
 
   vec3 instancePos = model[3].xyz;
@@ -53,5 +57,5 @@ void main() {
   float displaceZ = (swayZ + turbZ) * gust * flex;
 
   vec3 vertPos = aPosition + vec3(displaceX, 0.0, displaceZ);
-  gl_Position  = uProj * uView * model * vec4(vertPos, 1.0);
+  gl_Position  = uProj * uView * worldPos;
 }

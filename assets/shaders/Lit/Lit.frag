@@ -26,9 +26,10 @@ struct Light {
 
 const uint MAX_LIGHTS = 10;
 uniform Light uLights[MAX_LIGHTS];
+uniform vec3 uAmbientLighting;
 
 void main() {
-  vec3 totalLight = vec3(0);
+  vec3 totalLight = uAmbientLighting;
   for(int i = 0; i < MAX_LIGHTS; i++) {
     vec3 direction = uLights[i].position - vPosition;
     float dist = length(direction);
