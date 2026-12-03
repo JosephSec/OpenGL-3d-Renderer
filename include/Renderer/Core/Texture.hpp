@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <glm/vec2.hpp>
 
 #include <Renderer/API.hpp>
@@ -12,6 +13,7 @@ namespace Renderer {
   public:
     Texture() : m_id(0), m_internalFormat(GL_RGBA8), m_levels(1), m_size(glm::ivec2{0,0}) {}
     Texture(const glm::ivec2 _size, GLenum _internalFormat = GL_RGBA8, GLsizei _levels = 1);
+    Texture(const std::filesystem::path &_imgFile);
     ~Texture();
 
     Texture(Texture &&_o);

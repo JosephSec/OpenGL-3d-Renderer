@@ -2,6 +2,9 @@
 using namespace Renderer;
 
 #include <utility>
+#include <iostream>
+
+#include <SFML/Graphics/Image.hpp>
 
 
 Texture::Texture(const glm::ivec2 _size, GLenum _internalFormat, GLsizei _levels) : m_id(0), m_size(_size) {
@@ -13,6 +16,26 @@ Texture::Texture(const glm::ivec2 _size, GLenum _internalFormat, GLsizei _levels
 
   glTextureParameteri(m_id, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
   glTextureParameteri(m_id, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+}
+Texture::Texture(const std::filesystem::path &_imgFile) : m_id(0), m_internalFormat(GL_RGBA8), m_levels(1), m_size(glm::ivec2{0,0}) {
+  sf::Image image;
+  if(image.loadFromFile(_imgFile) == false) {
+    std::cout << "[TEXTURE ERROR]: file was not found or could not be opened\n";
+    return;
+  }
+
+  glCreateTextures(GL_TEXTURE_2D, 1, &m_id);
+  m_size = glm::ivec2{image.getSize().x, image.getSize().y};
+
+  glTextureStorage2D(m_id, m_levels, m_internalFormat, m_size.x,m_size.y);
+
+  glTextureParameteri(m_id, GL_TEXTURE_MIN_FILTER, m_levels > 1? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+  glTextureParameteri(m_id, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+  glTextureParameteri(m_id, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTextureParameteri(m_id, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+  uploadImage(image.getPixelsPtr(), GL_RGBA, GL_UNSIGNED_BYTE, 0);
 }
 Texture::~Texture() {
   if(m_id != 0) glDeleteTextures(1, &m_id);

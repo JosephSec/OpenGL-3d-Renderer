@@ -9,6 +9,7 @@
 #include <Renderer/Core/PostProcess.hpp>
 #include <Renderer/Core/Camera.hpp>
 #include <Renderer/Core/Light.hpp>
+#include <Renderer/Core/MeshRenderer.hpp>
 #include <Renderer/Utils/MeshCreator.hpp>
 
 #include <UI/Core.hpp>
@@ -27,58 +28,55 @@
 #include <windows.h>
 
 
-namespace Renderer {
-  class RenderCommand {
-  public:
-    void draw() const noexcept {
-      if(mesh == nullptr || shader == nullptr) return;
+class GameObject;
+class Component {
+  friend GameObject;
 
-      shader->use();
-      shader->setUniform("uModel", transform.getModelMatrix());
-      shader->setUniform("uInstanced", mesh->getIsInstanced());
+public:
+  explicit Component(GameObject *_gameObject = nullptr) : m_gameObject(_gameObject) {}
+  virtual ~Component();
 
-      if(albedoTex != nullptr) {
-        shader->setUniform("uAlbedoTex", 11);
-        albedoTex->bindUnit(11);
-      }
-      else shader->setUniform("uAlbedoTex", 10);
+  virtual void update() {}
+  virtual void draw() const {}
 
-      if(normalTex != nullptr) {
-        shader->setUniform("uNormalTex", 12);
-        normalTex->bindUnit(12);
-      }
-      else shader->setUniform("uNormalTex", 10);
-
-      cullBackFace? glEnable(GL_CULL_FACE) : glDisable(GL_CULL_FACE);
-
-      mesh->use();
-      mesh->draw(drawMode);
-    }
-
-    Mesh    *mesh      = nullptr;
-    Shader  *shader    = nullptr;
-    Texture *albedoTex = nullptr;
-    Texture *normalTex = nullptr;
-    Transform transform = Transform();
-    GLenum drawMode = GL_TRIANGLES;
-    bool cullBackFace = true;
-  };
-}
-
-static Renderer::Texture SFImageToTexture(const std::filesystem::path &_imgFile) {
-  Renderer::Texture tex;
-
-  sf::Image image;
-  if(image.loadFromFile(_imgFile) == false) {
-    std::cout << "[SFImageToTexture ERROR]: file was not found or could not be opened\n";
-    return Renderer::Texture();
+  GameObject *getGameObject() noexcept {
+    return m_gameObject;
   }
 
-  tex = Renderer::Texture({image.getSize().x,image.getSize().y}, GL_RGBA8, 1);
-  tex.uploadImage(image.getPixelsPtr(), GL_RGBA, GL_UNSIGNED_BYTE, 0);
+protected:
+  GameObject *m_gameObject = nullptr;
+};
 
-  return tex;
-}
+class GameObject {
+public:
+  void update();
+  void draw() const;
+
+  template <typename T, typename... Args>
+  std::shared_ptr<T> addComponent(Args&& ..._args) {
+    static_assert(std::is_base_of<Component, T>(), "T must derive from Component class");
+
+    std::shared_ptr<Component> component = std::make_shared<Component>(this, std::forward<Args>(_args)...);
+    m_components.push_back(component);
+    return m_components.back();
+  }
+
+private:
+  std::vector<std::shared_ptr<Component>> m_components;
+};
+
+class Scene {
+public:
+  std::vector<GameObject> objects;
+
+  void update() {
+    for(GameObject &object : objects) object.update();
+  }
+  void draw() {
+    for(const GameObject &object : objects) object.draw();
+  }
+};
+
 
 static std::vector<Renderer::Mesh> meshes;
 static std::map<std::string, Renderer::Shader> shaders;
@@ -180,7 +178,7 @@ static void init_renderer() {
   whiteTex.uploadImage(pixels.data(), GL_RGBA, GL_FLOAT, 0);
   whiteTex.bindUnit(10);
 
-  LoadMinecraftScene();
+  LoadMeshShowcase();
 }
 
 
@@ -342,6 +340,11 @@ int main(int argc, char *argv[]) {
   System::init();
   init_renderer();
   init_ui();
+
+  Scene scene;
+  
+  GameObject camObject;
+  // camObject.addComponent<Camera>(Camera()); implement later
 
 
   if constexpr(false) { //Flip Images Horizontaly
@@ -527,7 +530,7 @@ int main(int argc, char *argv[]) {
       } // Live UI updates
 
       if(paused == false) {
-        UpdateMinecraftScene(System::deltaTime * (speed / 100.0f));
+        UpdateMeshShowcase(System::deltaTime * (speed / 100.0f));
       }
     } //Update
     { //Render
