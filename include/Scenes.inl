@@ -1,6 +1,5 @@
 #pragma once
 #include <Renderer/Utils/MeshCreator.hpp>
-using namespace Renderer;
 
 #include <random>
 #include <chrono>
@@ -670,7 +669,7 @@ static void UpdateSpaceScene(float _dt) {
 static void LoadMinecraftScene() {  
   textures.insert({
     "Dirt-Block",
-    Texture(System::PATH+"/assets/textures/dirt_block.png")
+    Renderer::Texture(System::PATH+"/assets/textures/dirt_block.png")
   });
   
   lights = {
@@ -698,7 +697,7 @@ static void LoadMinecraftScene() {
         _position + glm::vec3{ .5f, .5f,-.5f},
         _position + glm::vec3{ .5f,-.5f,-.5f},
       };
-      std::vector<Mesh::Index> indices = {
+      std::vector<Renderer::Mesh::Index> indices = {
         0,1,2, 0,2,3, //+z
         7,6,5, 7,5,4, //-z
 
@@ -709,7 +708,7 @@ static void LoadMinecraftScene() {
         2,6,7, 2,7,3, //+x
       };
 
-      std::vector<Mesh::Vertex> newVerts;
+      std::vector<Renderer::Mesh::Vertex> newVerts;
       const std::vector<glm::vec3> faceNormals = {
         { 0, 0, 1}, { 0, 0,-1},
         { 0,-1, 0}, { 0, 1, 0},
@@ -719,7 +718,7 @@ static void LoadMinecraftScene() {
         {0,0}, {0,1}, {1,1}, {0,0}, {1,1}, {1,0}
       };
       for(int i = 0; i < indices.size(); i++) {
-        newVerts.push_back(Mesh::Vertex{verts[indices[i]], {1,1,1,1}, vertUVs[i % 6], faceNormals[i / 6]});
+        newVerts.push_back(Renderer::Mesh::Vertex{verts[indices[i]], {1,1,1,1}, vertUVs[i % 6], faceNormals[i / 6]});
       }
 
       for(int i = 0; i < indices.size(); i++) indices[i] = _meshData.indices.size() + i;
@@ -750,7 +749,7 @@ static void LoadMinecraftScene() {
 
           if(block == 0) continue;
 
-          GenerateCube(meshData, {x,y,z});
+          GenerateCube(meshData, glm::vec3{glm::ivec3{x,y,z} - chunkSize / 2});
         }
       }
     }
@@ -761,7 +760,7 @@ static void LoadMinecraftScene() {
     mesh.setVertices(meshData.vertices, GL_STATIC_DRAW, false);
     mesh.setIndices(meshData.indices, GL_STATIC_DRAW, false);
 
-    AddObject(std::move(mesh), Transform(), "Lit", GL_TRIANGLES);
+    AddObject(std::move(mesh), Renderer::Transform(), "Lit", GL_TRIANGLES);
     SetAlbedoTex("Dirt-Block");
   }
 }

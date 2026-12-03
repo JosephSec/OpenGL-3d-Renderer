@@ -18,6 +18,8 @@
 #include <UI/Elements/Text.hpp>
 #include <UI/Graph.hpp>
 
+#include <Engine/Core/GameObject.hpp>
+
 #include <random>
 #include <chrono>
 #include <map>
@@ -28,54 +30,43 @@
 #include <windows.h>
 
 
-class GameObject;
-class Component {
-  friend GameObject;
+namespace Renderer {
+  class RenderCommand {
+  public:
+    void draw() const noexcept {
+      if(mesh == nullptr || shader == nullptr) return;
 
-public:
-  explicit Component(GameObject *_gameObject = nullptr) : m_gameObject(_gameObject) {}
-  virtual ~Component();
+      shader->use();
+      shader->setUniform("uModel", transform.getModelMatrix());
+      shader->setUniform("uInstanced", mesh->getIsInstanced());
 
-  virtual void update() {}
-  virtual void draw() const {}
+      if(albedoTex != nullptr) {
+        shader->setUniform("uAlbedoTex", 11);
+        albedoTex->bindUnit(11);
+      }
+      else shader->setUniform("uAlbedoTex", 10);
 
-  GameObject *getGameObject() noexcept {
-    return m_gameObject;
-  }
+      if(normalTex != nullptr) {
+        shader->setUniform("uNormalTex", 12);
+        normalTex->bindUnit(12);
+      }
+      else shader->setUniform("uNormalTex", 10);
 
-protected:
-  GameObject *m_gameObject = nullptr;
-};
+      cullBackFace? glEnable(GL_CULL_FACE) : glDisable(GL_CULL_FACE);
 
-class GameObject {
-public:
-  void update();
-  void draw() const;
+      mesh->use();
+      mesh->draw(drawMode);
+    }
 
-  template <typename T, typename... Args>
-  std::shared_ptr<T> addComponent(Args&& ..._args) {
-    static_assert(std::is_base_of<Component, T>(), "T must derive from Component class");
-
-    std::shared_ptr<Component> component = std::make_shared<Component>(this, std::forward<Args>(_args)...);
-    m_components.push_back(component);
-    return m_components.back();
-  }
-
-private:
-  std::vector<std::shared_ptr<Component>> m_components;
-};
-
-class Scene {
-public:
-  std::vector<GameObject> objects;
-
-  void update() {
-    for(GameObject &object : objects) object.update();
-  }
-  void draw() {
-    for(const GameObject &object : objects) object.draw();
-  }
-};
+    Mesh    *mesh      = nullptr;
+    Shader  *shader    = nullptr;
+    Texture *albedoTex = nullptr;
+    Texture *normalTex = nullptr;
+    Transform transform = Transform();
+    GLenum drawMode = GL_TRIANGLES;
+    bool cullBackFace = true;
+  };
+}
 
 
 static std::vector<Renderer::Mesh> meshes;
@@ -160,11 +151,11 @@ static void init_renderer() {
   Renderer::Core::init(true);
   Renderer::Core::window->setActive(true);
 
-  shaders["Unlit"] = Renderer::Shader("Unlit");
-  shaders["Lit"] = Renderer::Shader("Lit");
-  shaders["Grass"] = Renderer::Shader("Grass");
+  shaders["Unlit"]       = Renderer::Shader("Unlit");
+  shaders["Lit"]         = Renderer::Shader("Lit");
+  shaders["Grass"]       = Renderer::Shader("Grass");
   shaders["PostProcess"] = Renderer::Shader("PostProcess");
-  shaders["Skybox"] = Renderer::Shader("Skybox");
+  shaders["Skybox"]      = Renderer::Shader("Skybox");
 
   camera = new Renderer::Camera();
   camera->farPlane = 1000;
@@ -178,7 +169,7 @@ static void init_renderer() {
   whiteTex.uploadImage(pixels.data(), GL_RGBA, GL_FLOAT, 0);
   whiteTex.bindUnit(10);
 
-  LoadMeshShowcase();
+  LoadMinecraftScene();
 }
 
 
@@ -341,10 +332,12 @@ int main(int argc, char *argv[]) {
   init_renderer();
   init_ui();
 
-  Scene scene;
-  
-  GameObject camObject;
-  // camObject.addComponent<Camera>(Camera()); implement later
+  // Engine::GameObject gameObject;
+  // Renderer::MeshRenderer meshRenderer;
+  // meshRenderer.setMesh(&meshes[0]);
+  // meshRenderer.setShader(&shaders["Lit"]);
+  // meshRenderer.setTransform(Renderer::Transform({0,1,0}, glm::quat(), {2,1,2}));
+  // meshRenderer.setTexture(Renderer::MeshRenderer::TextureType::Albedo, &textures["Dirt-Block"]);
 
 
   if constexpr(false) { //Flip Images Horizontaly
@@ -530,7 +523,7 @@ int main(int argc, char *argv[]) {
       } // Live UI updates
 
       if(paused == false) {
-        UpdateMeshShowcase(System::deltaTime * (speed / 100.0f));
+        UpdateMinecraftScene(System::deltaTime * (speed / 100.0f));
       }
     } //Update
     { //Render
@@ -557,6 +550,7 @@ int main(int argc, char *argv[]) {
         if(normalView == false && uvView == false) skybox.draw(&shaders["Skybox"], camera);
 
         ExecuteRenderCommands();
+        // meshRenderer.draw();
 
         Renderer::PostProcess::finish(&shaders["PostProcess"], camera, t);
 
@@ -605,7 +599,6 @@ int main(int argc, char *argv[]) {
 
         Renderer::Core::window->popGLStates();
       } //UI
-
 
       Renderer::Core::display();
     } //Render
