@@ -6,7 +6,6 @@ using namespace Renderer;
 #include <Renderer/Hardware/GPU.hpp>
 #include <Renderer/Hardware/Monitor.hpp>
 
-#include <cstdint>
 #include <string>
 #include <algorithm>
 

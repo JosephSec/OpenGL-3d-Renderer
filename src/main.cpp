@@ -18,7 +18,7 @@
 #include <UI/Elements/Text.hpp>
 #include <UI/Graph.hpp>
 
-#include <Engine/Core/GameObject.hpp>
+// #include <Engine/Core/GameObject.hpp>
 
 #include <random>
 #include <chrono>
@@ -332,6 +332,39 @@ int main(int argc, char *argv[]) {
   init_renderer();
   init_ui();
 
+  static std::vector<std::shared_ptr<Renderer::Mesh>> newMeshes;
+  static std::map<std::string, std::shared_ptr<Renderer::Shader>> newShaders;
+  static std::map<std::string, std::shared_ptr<Renderer::Texture>> newTextures;
+
+  newMeshes.push_back(std::make_shared<Renderer::Mesh>(Renderer::MeshCreator::Cube()));
+  newShaders.insert({"Lit", std::make_shared<Renderer::Shader>("Lit")});
+  newTextures.insert({"Dirt-Block", std::make_shared<Renderer::Texture>(System::PATH+"/assets/textures/dirt_block.png")});
+
+  Renderer::MeshRenderer meshRenderer;
+  meshRenderer.setMesh(newMeshes.back());
+  meshRenderer.setShader(newShaders["Lit"]);
+  meshRenderer.setTexture(Renderer::MeshRenderer::TextureType::Albedo, newTextures["Dirt-Block"]);
+
+  { //Generate Chunk
+    static const glm::ivec3 chunkSize = {16,16,16};
+    std::vector<Renderer::Transform> instances;
+
+    std::mt19937 gen(std::chrono::high_resolution_clock::now().time_since_epoch().count());
+    std::uniform_int_distribution<uint8_t> genBlock(0,1);
+    for(int x = 0; x < chunkSize.x; x++) {
+      for(int y = 0; y < chunkSize.y; y++) {
+        for(int z = 0; z < chunkSize.z; z++) {
+          int block = genBlock(gen);
+          if(block == 0) continue;
+
+          instances.push_back(Renderer::Transform{{x,y,z}});
+        }
+      }
+    }
+
+    meshRenderer.setTransforms(instances);
+  } //Generate Chunk
+
   // Engine::GameObject gameObject;
   // Renderer::MeshRenderer meshRenderer;
   // meshRenderer.setMesh(&meshes[0]);
@@ -451,6 +484,12 @@ int main(int argc, char *argv[]) {
           shader.setUniform("uProj", projMat);
           shader.setUniform("uView", viewMat);
         }
+
+        for(const auto &[name, shader] : newShaders) {
+          shader->use();
+          shader->setUniform("uProj", projMat);
+          shader->setUniform("uView", viewMat);
+        }
       } //Shader Uniforms
 
       { //Lighting
@@ -468,6 +507,14 @@ int main(int argc, char *argv[]) {
           shaders["Grass"].setUniform(prefix + "position", lights[i].transform.position);
           shaders["Grass"].setUniform(prefix + "color", lights[i].color);
           shaders["Grass"].setUniform(prefix + "radius", lights[i].radius);
+        }
+
+        newShaders["Lit"]->use();
+        for(int i = 0; i < lights.size(); i++) {
+          const std::string prefix = "uLights[" + std::to_string(i) + "].";
+          newShaders["Lit"]->setUniform(prefix + "position", lights[i].transform.position);
+          newShaders["Lit"]->setUniform(prefix + "color", lights[i].color);
+          newShaders["Lit"]->setUniform(prefix + "radius", lights[i].radius);
         }
       } //Lighting
 
@@ -549,8 +596,8 @@ int main(int argc, char *argv[]) {
         Renderer::PostProcess::start();
         if(normalView == false && uvView == false) skybox.draw(&shaders["Skybox"], camera);
 
-        ExecuteRenderCommands();
-        // meshRenderer.draw();
+        // ExecuteRenderCommands();
+        meshRenderer.draw();
 
         Renderer::PostProcess::finish(&shaders["PostProcess"], camera, t);
 
