@@ -6,11 +6,10 @@
 
 
 //before .inl
-// static std::vector<Renderer::Mesh> meshes;
-// static std::map<std::string, Renderer::Shader> shaders;
-// static std::map<std::string, Renderer::Texture> textures;
-// static std::vector<Renderer::RenderCommand> renderCommands;
-// static std::vector<Renderer::Lights> lights;
+// static std::vector<std::shared_ptr<Renderer::Mesh>> meshes;
+// static std::map<std::string, std::shared_ptr<Renderer::Shader>> shaders;
+// static std::map<std::string, std::shared_ptr<Renderer::Texture>> textures;
+// static std::vector<Renderer::Light> lights;
 
 // static Renderer::Camera *camera = nullptr;                                                                           
 // static Renderer::Skybox skybox;
