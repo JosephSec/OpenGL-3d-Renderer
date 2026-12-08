@@ -7,6 +7,8 @@ using namespace Renderer;
 #include <iostream>
 
 
+std::shared_ptr<Shader> Skybox::shader;
+
 bool Skybox::SplitToFaces(const std::filesystem::path &_file) {
   // GL cubemap face order: +X, -X, +Y, -Y, +Z, -Z
   static constexpr std::array<const char*, 6> names = {"right", "left", "top", "bottom", "front", "back"};
@@ -196,7 +198,7 @@ void Skybox::operator()() {
   } //Create VAO
 }
 
-void Skybox::draw(const Shader *_shader, const Renderer::Camera *_camera) const noexcept {
+void Skybox::draw(const Renderer::Camera *_camera) const noexcept {
   GLint prevDepthFunc, prevPoly[2];
   const GLboolean prevCull = glIsEnabled(GL_CULL_FACE);
   glGetIntegerv(GL_DEPTH_FUNC, &prevDepthFunc);
@@ -207,10 +209,10 @@ void Skybox::draw(const Shader *_shader, const Renderer::Camera *_camera) const 
   glDisable(GL_CULL_FACE);                      // or keep it on; the winding is correct
   glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);    // no wireframe skybox with F2
 
-  _shader->use();
-  _shader->setUniform("uViewRot", Renderer::Transform({0,0,0}, _camera->transform.rotation, {1,1,1}).getViewMatrix());
-  _shader->setUniform("uProjection", _camera->getProjectionMatrix(Renderer::Core::windowSize));
-  _shader->setUniform("uSky", 3);
+  shader->use();
+  shader->setUniform("uViewRot", Renderer::Transform({0,0,0}, _camera->transform.rotation, {1,1,1}).getViewMatrix());
+  shader->setUniform("uProjection", _camera->getProjectionMatrix(Renderer::Core::windowSize));
+  shader->setUniform("uSky", 3);
 
   m_cubemap.bindUnit(3);
   glBindVertexArray(m_vao);

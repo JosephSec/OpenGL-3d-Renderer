@@ -76,6 +76,12 @@ namespace Renderer {
       m_shader = _shader;
     }
 
+    std::shared_ptr<Mesh> getMesh() const noexcept {
+      return m_mesh;
+    }
+    std::shared_ptr<Shader> getShader() const noexcept {
+      return m_shader;
+    }
 
     inline void setCullBackFace(bool _doCull) noexcept {
       m_cullBackFace = _doCull;

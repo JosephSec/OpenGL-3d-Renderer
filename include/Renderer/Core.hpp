@@ -12,7 +12,9 @@
 namespace Renderer {
   class RENDER3D_API Core {
   public:
-    static void init(bool _enableVSync = true, bool _initPost = true);
+    static void init(bool _enableVSync = true);
+    static void initPost(const std::string &_postProcessShader);
+    static void initSkybox(const std::string &_skyboxShader);
 
     static void UpdateWindowSize();
 

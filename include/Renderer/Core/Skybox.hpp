@@ -12,6 +12,8 @@
 namespace Renderer {
   class RENDER3D_API Skybox {
   public:
+    static std::shared_ptr<Shader> shader;
+
     static bool SplitToFaces(const std::filesystem::path &_file);
 
 
@@ -24,7 +26,7 @@ namespace Renderer {
       m_cubemap.bindUnit(_unit);
     }
 
-    void draw(const Shader *_shader, const Renderer::Camera *_camera) const noexcept;
+    void draw(const Renderer::Camera *_camera) const noexcept;
 
     bool loadFromFolder(const std::filesystem::path &_folder);
 

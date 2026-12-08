@@ -2,6 +2,7 @@
 using namespace Renderer;
 
 #include <Renderer/Core/PostProcess.hpp>
+#include <Renderer/Core/Skybox.hpp>
 
 #include <Renderer/Hardware/GPU.hpp>
 #include <Renderer/Hardware/Monitor.hpp>
@@ -14,7 +15,7 @@ sf::RenderWindow *Core::window;
 glm::ivec2 Core::windowSize;
 
 
-void Core::init(bool _enableVSync, bool _initPost) {
+void Core::init(bool _enableVSync) {
   window = new sf::RenderWindow(sf::VideoMode({800,600}), "3D Rendering Library");
   window->setVerticalSyncEnabled(_enableVSync);
   windowSize = glm::ivec2{window->getSize().x, window->getSize().y};
@@ -29,8 +30,12 @@ void Core::init(bool _enableVSync, bool _initPost) {
   glEnable(GL_CULL_FACE);
   glFrontFace(GL_CW);
   glCullFace(GL_BACK);
-
-  if(_initPost) PostProcess::init(windowSize);
+}
+void Core::initPost(const std::string &_postProcessShader) {
+  PostProcess::init(windowSize, std::make_shared<Shader>(_postProcessShader));
+}
+void Core::initSkybox(const std::string &_skyboxShader) {
+  Skybox::shader = std::make_shared<Shader>(_skyboxShader);
 }
 
 void Core::UpdateWindowSize() {

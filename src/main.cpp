@@ -18,6 +18,8 @@
 #include <UI/Elements/Text.hpp>
 #include <UI/Graph.hpp>
 
+#include <Engine/Core/Scene.hpp>
+
 #include <random>
 #include <chrono>
 #include <map>
@@ -28,24 +30,8 @@
 #include <windows.h>
 
 
-class Scene {
-public:
-  void init() {
-    skybox();
-  }
 
-
-  std::vector<std::shared_ptr<Renderer::Mesh>> meshes;
-  std::map<std::string, std::shared_ptr<Renderer::Shader>> shaders;
-  std::map<std::string, std::shared_ptr<Renderer::Texture>> textures;
-  std::vector<Renderer::Light> lights;
-
-  std::shared_ptr<Renderer::Camera> camera;
-  Renderer::Skybox skybox;
-};
-
-
-static Scene scene;
+static Engine::Scene scene;
 
 static bool paused = false;
 static int  speed  = 100; //percentage
@@ -107,13 +93,14 @@ static bool uvView = false;
 static bool depthView = false;
 static void init_renderer() {
   Renderer::Core::init(true);
+  Renderer::Core::initPost("PostProcess");
+  Renderer::Core::initSkybox("Skybox");
+
   Renderer::Core::window->setActive(true);
 
-  scene.shaders["Unlit"]       = std::make_shared<Renderer::Shader>("Unlit");
-  scene.shaders["Lit"]         = std::make_shared<Renderer::Shader>("Lit");
-  scene.shaders["Grass"]       = std::make_shared<Renderer::Shader>("Grass");
-  scene.shaders["PostProcess"] = std::make_shared<Renderer::Shader>("PostProcess");
-  scene.shaders["Skybox"]      = std::make_shared<Renderer::Shader>("Skybox");
+  scene.loadShader("Unlit");
+  scene.loadShader("Lit", true);
+  scene.loadShader("Grass", true);
 
   scene.camera = std::make_shared<Renderer::Camera>();
   scene.camera->farPlane = 1000;
@@ -129,8 +116,6 @@ static void init_renderer() {
 
 
 static float graphPanelY = 255.f; // updated by init_ui, used in render loop
-static UI::RectTransform *grabbedWindow    = nullptr;
-static sf::Vector2f       windowGrabOffset = {0,0};
 static void init_ui() {
   UI::Core::init(Renderer::Core::window, System::PATH+"/assets/Roboto.ttf");
 
@@ -287,44 +272,45 @@ int main(int argc, char *argv[]) {
   init_renderer();
   init_ui();
 
-  scene.init();
 
+  { //Init Scene
+    scene.init();
 
-  scene.meshes.push_back(std::make_shared<Renderer::Mesh>(Renderer::MeshCreator::Cube()));
-  scene.shaders.insert({"Lit", std::make_shared<Renderer::Shader>("Lit")});
-  scene.textures.insert({"Dirt-Block", std::make_shared<Renderer::Texture>(System::PATH+"/assets/textures/dirt_block.png")});
+    scene.meshes.push_back(std::make_shared<Renderer::Mesh>(Renderer::MeshCreator::Cube()));
+    scene.textures.insert({"Dirt-Block", std::make_shared<Renderer::Texture>(System::PATH+"/assets/textures/dirt_block.png")});
 
-  Renderer::MeshRenderer meshRenderer;
-  meshRenderer.setMesh(scene.meshes.back());
-  meshRenderer.setShader(scene.shaders["Lit"]);
-  meshRenderer.setTexture(Renderer::MeshRenderer::TextureType::Albedo, scene.textures["Dirt-Block"]);
+    scene.gameObjects.push_back(Engine::GameObject());
+    scene.gameObjects.back().m_meshRenderer.setMesh(scene.meshes.back());
+    scene.gameObjects.back().m_meshRenderer.setShader(scene.GetShader("Lit"));
+    scene.gameObjects.back().m_meshRenderer.setTexture(Renderer::MeshRenderer::TextureType::Albedo, scene.textures["Dirt-Block"]);
 
-  { //Generate Chunk
-    static const glm::ivec3 chunkSize = {16,16,16};
-    std::vector<Renderer::Transform> instances;
+    if constexpr(false) { //Generate Chunk
+      static const glm::ivec3 chunkSize = {16,16,16};
+      std::vector<Renderer::Transform> instances;
 
-    std::mt19937 gen(std::chrono::high_resolution_clock::now().time_since_epoch().count());
-    std::uniform_int_distribution<uint8_t> genBlock(0,1);
-    for(int x = 0; x < chunkSize.x; x++) {
-      for(int y = 0; y < chunkSize.y; y++) {
-        for(int z = 0; z < chunkSize.z; z++) {
-          int block = genBlock(gen);
-          if(block == 0) continue;
+      std::mt19937 gen(std::chrono::high_resolution_clock::now().time_since_epoch().count());
+      std::uniform_int_distribution<uint8_t> genBlock(0,1);
+      for(int x = 0; x < chunkSize.x; x++) {
+        for(int y = 0; y < chunkSize.y; y++) {
+          for(int z = 0; z < chunkSize.z; z++) {
+            int block = genBlock(gen);
+            if(block == 0) continue;
 
-          instances.push_back(Renderer::Transform{{x,y,z}});
+            instances.push_back(Renderer::Transform{{x,y,z}});
+          }
         }
       }
-    }
 
-    meshRenderer.setTransforms(instances);
-  } //Generate Chunk
+      scene.gameObjects.back().m_meshRenderer.setTransforms(instances);
+    } //Generate Chunk
 
-  scene.lights = {
-    Renderer::Light{{0,0,0}, {1,0,0,1}, 25.0f},
-    Renderer::Light{{0,0,0}, {0,1,0,1}, 25.0f},
-    Renderer::Light{{0,0,0}, {0,0,1,1}, 25.0f},
-    Renderer::Light{{0,0,0}, {1,1,1,1}, 25.0f},
-  };
+    scene.lights = {
+      Renderer::Light{{0,0,0}, {1,0,0,1}, 25.0f},
+      Renderer::Light{{0,0,0}, {0,1,0,1}, 25.0f},
+      Renderer::Light{{0,0,0}, {0,0,1,1}, 25.0f},
+      Renderer::Light{{0,0,0}, {1,1,1,1}, 25.0f},
+    };
+  } //Init Scene
 
 
   while(Renderer::Core::window->isOpen()) {
@@ -403,48 +389,21 @@ int main(int argc, char *argv[]) {
         }
       } //Camera Control
 
-      { //Shader Uniforms
-        const glm::mat4 projMat = scene.camera->getProjectionMatrix(Renderer::Core::windowSize);
-        const glm::mat4 viewMat = scene.camera->getViewMatrix();
-
-        for(const auto &[name, shader] : scene.shaders) {
-          shader->use();
-          shader->setUniform("uProj", projMat);
-          shader->setUniform("uView", viewMat);
-        }
-      } //Shader Uniforms
-
       { //Lighting
-        scene.shaders["Lit"]->use();
-        for(int i = 0; i < scene.lights.size(); i++) {
-          const std::string prefix = "uLights[" + std::to_string(i) + "].";
-          scene.shaders["Lit"]->setUniform(prefix + "position", scene.lights[i].transform.position);
-          scene.shaders["Lit"]->setUniform(prefix + "color", scene.lights[i].color);
-          scene.shaders["Lit"]->setUniform(prefix + "radius", scene.lights[i].radius);
-        }
-
-        scene.shaders["Grass"]->use();
-        for(int i = 0; i < scene.lights.size(); i++) {
-          const std::string prefix = "uLights[" + std::to_string(i) + "].";
-          scene.shaders["Grass"]->setUniform(prefix + "position", scene.lights[i].transform.position);
-          scene.shaders["Grass"]->setUniform(prefix + "color", scene.lights[i].color);
-          scene.shaders["Grass"]->setUniform(prefix + "radius", scene.lights[i].radius);
-        }
+        scene.update();
         
+        static constexpr float lightRadius = 5;
+        static constexpr float lightSpeed = 1;
         for(int i = 0; i < scene.lights.size(); i++) {
           float lightT = t + glm::two_pi<float>() * i / 4.0f;
 
-          scene.lights[i].transform.position = glm::vec3{glm::cos(lightT) * 10.0f, 1, -glm::sin(lightT) * 10.0f};
+          scene.lights[i].transform.position = glm::vec3{
+            glm::cos(lightT * lightSpeed) * lightRadius,
+            1,
+            -glm::sin(lightT * lightSpeed) * lightRadius
+          };
         }
       } //Lighting
-
-      if(grabbedWindow != nullptr) {
-        const sf::Vector2f mousePos = sf::Vector2f{
-          static_cast<float>(User::Cursor::position.x),
-          static_cast<float>(User::Cursor::position.y)
-        };
-        grabbedWindow->setPosition(mousePos + windowGrabOffset);
-      }
 
       User::update();
       UI::Core::update(System::deltaTime);
@@ -468,9 +427,8 @@ int main(int argc, char *argv[]) {
           for(int i = 0; i < 3; i++) (*renderModes[i]) = ((i + 1) == renderMode);
         }
 
-        scene.shaders["PostProcess"]->use();
-        scene.shaders["PostProcess"]->setUniform("uRenderMode", renderMode);
-        scene.shaders["PostProcess"]->setUniform("uDoPost", doPost);
+        Renderer::PostProcess::SetRenderMode(static_cast<Renderer::RenderMode>(renderMode));
+        Renderer::PostProcess::SetActive(doPost);
 
         const float fps = (System::deltaTime > 0.0f) ? (1.0f / System::deltaTime) : 0.0f;
         if(speedText)     speedText->setString("Speed:  " + std::to_string(speed) + "%");
@@ -510,12 +468,12 @@ int main(int argc, char *argv[]) {
         } //GL Init
 
         Renderer::PostProcess::start();
-        if(normalView == false && uvView == false) scene.skybox.draw(scene.shaders["Skybox"].get(), scene.camera.get());
+        if(normalView == false && uvView == false) scene.skybox.draw(scene.camera.get());
 
         // ExecuteRenderCommands();
-        meshRenderer.draw();
+        scene.draw();
 
-        Renderer::PostProcess::finish(scene.shaders["PostProcess"].get(), scene.camera.get(), t);
+        Renderer::PostProcess::finish(scene.camera.get(), t);
 
         { //Draw Lights
           GLint polygonMode[2];
@@ -527,7 +485,7 @@ int main(int argc, char *argv[]) {
 
           Renderer::MeshRenderer lightRenderer;
           lightRenderer.setMesh(lightMesh);
-          lightRenderer.setShader(scene.shaders["Unlit"]);
+          lightRenderer.setShader(scene.GetShader("Unlit"));
 
           for(const Renderer::Light &light : scene.lights) {
             Renderer::MeshCreator::SetMeshColor(*lightMesh.get(), light.color);
