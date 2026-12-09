@@ -1,6 +1,8 @@
 #include <Renderer/Core/MeshRenderer.hpp>
 using namespace Renderer;
 
+#include <Renderer/Core.hpp>
+
 
 MeshRenderer::MeshRenderer(GLenum _drawType)
 : m_transforms(1), m_textures(MAX_TEXTURES, nullptr), m_drawMode(_drawType) {}
