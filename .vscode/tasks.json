@@ -21,6 +21,7 @@
         "${workspaceFolder}/src/UI/Core/*.cpp",
         "${workspaceFolder}/src/UI/Elements/*.cpp",
 
+        "${workspaceFolder}/src/Engine/*.cpp",
         "${workspaceFolder}/src/Engine/Core/*.cpp",
         
         "-lsfml-graphics", "-lsfml-window", "-lsfml-system",
@@ -42,6 +43,7 @@
         "-O3", "-std=c++23",
         "-o", "${workspaceFolder}/build/program.exe",
 
+        "${workspaceFolder}/src/Engine/*.cpp",
         "${workspaceFolder}/src/Engine/Core/*.cpp",
 
         "${workspaceFolder}/bin/render3d.dll",
@@ -67,6 +69,7 @@
         "-O3", "-std=c++23",
         "-o", "${workspaceFolder}/build/program.exe",
 
+        "${workspaceFolder}/src/Engine/*.cpp",
         "${workspaceFolder}/src/Engine/Core/*.cpp",
         
         "${workspaceFolder}/bin/render3d.dll",
@@ -140,6 +143,7 @@
         "${workspaceFolder}/src/UI/Core/*.cpp",
         "${workspaceFolder}/src/UI/Elements/*.cpp",
 
+        "${workspaceFolder}/src/Engine/*.cpp",
         "${workspaceFolder}/src/Engine/Core/*.cpp",
         
         "-lsfml-graphics-s", "-lsfml-window-s", "-lsfml-system-s",

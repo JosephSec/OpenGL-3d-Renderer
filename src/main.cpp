@@ -18,6 +18,7 @@
 #include <UI/Elements/Text.hpp>
 #include <UI/Graph.hpp>
 
+#include <Engine/Core.hpp>
 #include <Engine/Core/Scene.hpp>
 
 #include <random>
@@ -25,72 +26,37 @@
 #include <map>
 
 #include <iostream>
-#include <cstdio>
-
-#include <windows.h>
 
 
+static GLuint fbo;
+static Renderer::Texture shadowDepthTex;
+static std::shared_ptr<Renderer::Shader> shadowShader;
+static void start_shadows() {
+  shadowDepthTex = Renderer::Texture(Renderer::Core::windowSize, GL_DEPTH_COMPONENT24, 1);
 
-static Engine::Scene scene;
+  glCreateFramebuffers(1, &fbo);
+  glNamedFramebufferTexture(fbo, GL_DEPTH_ATTACHMENT, shadowDepthTex.getID(), 0);
 
-static bool paused = false;
-static int  speed  = 100; //percentage
+  glNamedFramebufferDrawBuffer(fbo, GL_NONE);
+  glNamedFramebufferReadBuffer(fbo, GL_NONE);
 
-static UI::Text   *speedText        = nullptr;
-static UI::Text   *fpsText          = nullptr;
-static UI::Text   *frameTimeText    = nullptr;
-static UI::Square *topBar           = nullptr;
-static UI::Square *sidePanel    = nullptr;
-static float       panelX       = 0.f;
-static bool        panelVisible = true;
-static UI::LineGraph fpsGraph(120, 0.0f, 144.0f);
-
-
-static bool s_borderless = false;
-void ToggleBorderlessFullscreen(sf::RenderWindow &w) {
-  static LONG_PTR prevStyle = 0;
-  static RECT     prevRect{};
-
-  HWND hwnd = w.getNativeHandle();
-
-  if(!s_borderless) {
-    // Save current state
-    prevStyle = GetWindowLongPtr(hwnd, GWL_STYLE);
-    GetWindowRect(hwnd, &prevRect);
-
-    // Go borderless on the monitor the window is currently on
-    HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-    MONITORINFO mi{ sizeof(mi) };
-    GetMonitorInfo(mon, &mi);
-
-    SetWindowLongPtr(hwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
-    SetWindowPos(hwnd, HWND_TOP,
-                 mi.rcMonitor.left, mi.rcMonitor.top,
-                 mi.rcMonitor.right - mi.rcMonitor.left,
-                 mi.rcMonitor.bottom - mi.rcMonitor.top,
-                 SWP_FRAMECHANGED | SWP_SHOWWINDOW);
-  }
-  else {
-    // Restore
-    SetWindowLongPtr(hwnd, GWL_STYLE, prevStyle);
-    SetWindowPos(hwnd, HWND_NOTOPMOST,
-                 prevRect.left, prevRect.top,
-                 prevRect.right - prevRect.left,
-                 prevRect.bottom - prevRect.top,
-                 SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+  if(glCheckNamedFramebufferStatus(fbo, GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+    std::cout << "[SHADOW ERROR]: Shadow pass framebuffer is incomplete\n";
   }
 
-  s_borderless = !s_borderless;
+  const float clearDepth = 1;
+
+  glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+  glClearNamedFramebufferfv(fbo, GL_DEPTH, 0, &clearDepth);
+
+  shadowShader->use();
+}
+static void end_shadows() {
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  glDeleteFramebuffers(1, &fbo);
 }
 
-static Renderer::Texture whiteTex;
-static Renderer::Texture earthTex;
 
-static bool wireframeMode = false;
-static bool doPost = false;
-static bool normalView = false;
-static bool uvView = false;
-static bool depthView = false;
 static void init_renderer() {
   Renderer::Core::init(true);
   Renderer::Core::initPost("PostProcess");
@@ -98,224 +64,50 @@ static void init_renderer() {
 
   Renderer::Core::window->setActive(true);
 
-  scene.camera = std::make_shared<Renderer::Camera>();
-  scene.camera->farPlane = 1000;
-  scene.camera->fov = 90;
+  Engine::Core::scene.camera = std::make_shared<Renderer::Camera>();
+  Engine::Core::scene.camera->farPlane = 1000;
+  Engine::Core::scene.camera->fov = 90;
 
-  scene.skybox.loadFromFolder(System::PATH+"/assets/textures/skyboxs/OvercastSunset");
-
-  whiteTex = Renderer::Texture({1,1}, GL_RGBA8, 1);
-  std::vector<float> pixels = {1,1,1,1};
-  whiteTex.uploadImage(pixels.data(), GL_RGBA, GL_FLOAT, 0);
-  whiteTex.bindUnit(10);
+  Engine::Core::scene.skybox.loadFromFolder(System::PATH+"/assets/textures/skyboxs/OvercastSunset");
 }
-
-
-static float graphPanelY = 255.f; // updated by init_ui, used in render loop
-static void init_ui() {
-  UI::Core::init(Renderer::Core::window, System::PATH+"/assets/Roboto.ttf");
-
-  const sf::Color C_BG     = { 18,  22,  36, 240};
-  const sf::Color C_DIV    = { 42,  60,  90, 180};
-  const sf::Color C_SECDIV = { 50,  70, 110, 255};
-  const sf::Color C_TITLE  = { 35,  55, 100, 255};
-  const sf::Color C_LABEL  = {200, 215, 235, 255};
-  const sf::Color C_MUTED  = { 90, 110, 150, 200};
-  const sf::Color C_ON     = { 50, 185, 255, 255};
-  const sf::Color C_OFF    = { 85,  30,  30, 255};
-  const sf::Color C_TOPBAR = { 25,  30,  48, 255};
-
-  const float BAR_H = 28.f;
-  const float WIN_W = 220.f;
-  const float ROW_H = 30.f;
-
-  // ══════════════════════════════════════════════════════════════════════════
-  //  SIDE PANEL
-  // ══════════════════════════════════════════════════════════════════════════
-
-  // Each entry is {label, bool* target}. Add or remove rows here; layout
-  // recalculates automatically.
-  const std::vector<std::pair<std::string, bool*>> toggleRows = {
-    { "Wireframe",    &wireframeMode },
-    { "Post Process", &doPost        },
-    { "Paused",       &paused        },
-    { "Normal View",  &normalView    },
-    { "UV View",      &uvView        },
-    { "Depth View",   &depthView     },
-  };
-
-  const float CONTROLS_START = 26.f;
-  const float SB    = CONTROLS_START + static_cast<float>(toggleRows.size()) * ROW_H;
-  const float PERF_Y = SB + 44.f;
-  const float PS    = PERF_Y + 5.f;
-  graphPanelY       = PS + 88.f;  // keep in sync with the graph bg below
-
-  const float panelHeight = graphPanelY + 86.f + 10.f;
-  sidePanel = new UI::Square({0.f, BAR_H}, {WIN_W, panelHeight}, C_BG);
-  sidePanel->setParent(&UI::Core::baseElement);
-
-  // ── CONTROLS section header ───────────────────────────────────────────────
-  UI::Text *ctrlSecHdr = new UI::Text(UI::Core::font, {12.f, 8.f}, {WIN_W - 24.f, 14.f}, "CONTROLS", C_MUTED);
-  ctrlSecHdr->setAutoFit(false);
-  ctrlSecHdr->setCharacterSize(11);
-  ctrlSecHdr->setParent(sidePanel);
-
-  // ── Toggle rows ───────────────────────────────────────────────────────────
-  for(int i = 0; i < static_cast<int>(toggleRows.size()); i++) {
-    const auto& [label, state] = toggleRows[i];
-    const float rowY = CONTROLS_START + static_cast<float>(i) * ROW_H;
-
-    UI::Text *rowText = new UI::Text(UI::Core::font, {12.f, rowY + 5.f}, {WIN_W - 48.f, 20.f}, label, C_LABEL);
-    rowText->setAutoFit(false);
-    rowText->setCharacterSize(14);
-    rowText->setParent(sidePanel);
-
-    UI::ToggleButton *btn = new UI::ToggleButton({12.f, rowY + 5.f}, {20.f, 20.f}, C_ON, C_OFF);
-    btn->setParent(sidePanel);
-    btn->setAnchorPosition(UI::Allignment::TopRight);
-    btn->attachState(state);
-    btn->setPressEvent([](UI::Button*) -> bool { return true; });
-    btn->setReleaseEvent([](UI::Button*) -> bool { return true; });
-    UI::Core::buttons.push_back(btn);
-
-    (new UI::Square({0.f, rowY + ROW_H}, {WIN_W, 1.f}, C_DIV))->setParent(sidePanel);
-  }
-
-  // ── LIVE section ──────────────────────────────────────────────────────────
-  (new UI::Square({0.f, SB}, {WIN_W, 3.f}, C_SECDIV))->setParent(sidePanel);
-
-  UI::Text *liveHdr = new UI::Text(UI::Core::font, {12.f, SB + 5.f}, {WIN_W - 24.f, 14.f}, "LIVE", C_MUTED);
-  liveHdr->setAutoFit(false);
-  liveHdr->setCharacterSize(11);
-  liveHdr->setParent(sidePanel);
-
-  speedText = new UI::Text(UI::Core::font, {12.f, SB + 22.f}, {WIN_W - 24.f, 22.f}, "Speed:  100%", C_LABEL);
-  speedText->setAutoFit(false);
-  speedText->setCharacterSize(14);
-  speedText->setParent(sidePanel);
-
-  // ── PERFORMANCE section ───────────────────────────────────────────────────
-  (new UI::Square({0.f, PERF_Y}, {WIN_W, 5.f}, C_TITLE))->setParent(sidePanel);
-
-  UI::Text *perfSecHdr = new UI::Text(UI::Core::font, {12.f, PS + 3.f}, {WIN_W - 24.f, 14.f}, "PERFORMANCE", C_MUTED);
-  perfSecHdr->setAutoFit(false);
-  perfSecHdr->setCharacterSize(11);
-  perfSecHdr->setParent(sidePanel);
-
-  fpsText = new UI::Text(UI::Core::font, {12.f, PS + 20.f}, {WIN_W - 24.f, 20.f}, "FPS:  --", C_LABEL);
-  fpsText->setAutoFit(false);
-  fpsText->setCharacterSize(14);
-  fpsText->setParent(sidePanel);
-
-  frameTimeText = new UI::Text(UI::Core::font, {12.f, PS + 44.f}, {WIN_W - 24.f, 20.f}, "MS:  --", C_LABEL);
-  frameTimeText->setAutoFit(false);
-  frameTimeText->setCharacterSize(14);
-  frameTimeText->setParent(sidePanel);
-
-  (new UI::Square({0.f, PS + 68.f}, {WIN_W, 2.f}, C_DIV))->setParent(sidePanel);
-
-  UI::Text *graphHdr = new UI::Text(UI::Core::font, {12.f, PS + 72.f}, {WIN_W - 24.f, 14.f}, "FRAME GRAPH", C_MUTED);
-  graphHdr->setAutoFit(false);
-  graphHdr->setCharacterSize(11);
-  graphHdr->setParent(sidePanel);
-
-  (new UI::Square({12.f, graphPanelY}, {WIN_W - 24.f, 86.f}, sf::Color{8, 12, 20, 255}))->setParent(sidePanel);
-
-  fpsGraph.setTimerLength(0.05f);
-
-  // ══════════════════════════════════════════════════════════════════════════
-  //  TOP BAR  (created last → renders on top)
-  // ══════════════════════════════════════════════════════════════════════════
-  topBar = new UI::Square(
-    {0.f, 0.f},
-    {static_cast<float>(UI::Core::windowSize.x), BAR_H},
-    C_TOPBAR
-  );
-  topBar->setParent(&UI::Core::baseElement);
-
-  (new UI::Square({0.f, BAR_H - 1.f}, {9999.f, 1.f}, C_SECDIV))->setParent(topBar);
-
-  UI::Text *barBrand = new UI::Text(UI::Core::font, {10.f, 0.f}, {70.f, BAR_H}, "ENGINE", C_ON);
-  barBrand->setAutoFit(false);
-  barBrand->setCharacterSize(13);
-  barBrand->setAllignment(UI::Allignment::MiddleLeft);
-  barBrand->setParent(topBar);
-
-  UI::ToggleButton *barPanelBtn = new UI::ToggleButton({90.f, 4.f}, {20.f, 20.f}, C_ON, sf::Color{30, 38, 60, 255});
-  barPanelBtn->setParent(topBar);
-  barPanelBtn->attachState(&panelVisible);
-
-  UI::Text *barPanelLbl = new UI::Text(UI::Core::font, {114.f, 0.f}, {60.f, BAR_H}, "Panel", C_LABEL);
-  barPanelLbl->setAutoFit(false);
-  barPanelLbl->setCharacterSize(13);
-  barPanelLbl->setAllignment(UI::Allignment::MiddleLeft);
-  barPanelLbl->setParent(topBar);
-
-  UI::PushButton *barPanelWide = UI::Core::CreateButton<UI::PushButton>(
-    sf::Vector2f{88.f, 2.f}, sf::Vector2f{90.f, 24.f}, sf::Color{0, 0, 0, 0});
-  barPanelWide->setParent(topBar);
-  barPanelWide->setPressEvent([](UI::Button*) -> bool {
-    panelVisible = !panelVisible;
-    return true;
-  });
-  barPanelWide->setReleaseEvent([](UI::Button*) -> bool { return true; });
-  UI::Core::buttons.push_back(barPanelWide);
-}
-
-
 int main(int argc, char *argv[]) {
   System::init();
   init_renderer();
-  init_ui();
+  Engine::Core::init();
+  
+  shadowShader = std::make_shared<Renderer::Shader>("Shadow");
 
 
   { //Init Scene
-    scene.init();
+    Engine::Core::scene.init();
 
-    scene.loadShader("Unlit");
-    scene.loadShader("Lit", true);
-    scene.loadShader("Grass", true);
+    Engine::Core::scene.meshes.push_back(std::make_shared<Renderer::Mesh>(Renderer::MeshCreator::Cube()));
+    Engine::Core::scene.meshes.push_back(std::make_shared<Renderer::Mesh>(Renderer::MeshCreator::Cube()));
+    Renderer::MeshCreator::FlipMeshFaces(*Engine::Core::scene.meshes.back());
 
-    scene.meshes.push_back(std::make_shared<Renderer::Mesh>(Renderer::MeshCreator::Cube()));
-    scene.textures.insert({"Dirt-Block", std::make_shared<Renderer::Texture>(System::PATH+"/assets/textures/dirt_block.png")});
+    Engine::Core::scene.loadShader("Unlit");
+    Engine::Core::scene.loadShader("Lit", true);
+    // Engine::Core::scene.loadShader("Grass", true);
 
-    scene.gameObjects.push_back(Engine::GameObject());
-    scene.gameObjects.back().m_meshRenderer.setMesh(scene.meshes.back());
-    scene.gameObjects.back().m_meshRenderer.setShader(scene.GetShader("Lit"));
-    scene.gameObjects.back().m_meshRenderer.setTexture(Renderer::MeshRenderer::TextureType::Albedo, scene.textures["Dirt-Block"]);
+    Engine::Core::scene.textures.insert({"Dirt-Block", std::make_shared<Renderer::Texture>(System::PATH+"/assets/textures/dirt_block.png")});
+
+
+    Engine::Core::scene.gameObjects.push_back(Engine::GameObject());
+    Engine::Core::scene.gameObjects.back().m_meshRenderer.setMesh(Engine::Core::scene.meshes[0]);
+    Engine::Core::scene.gameObjects.back().m_meshRenderer.setShader(Engine::Core::scene.GetShader("Lit"));
+    Engine::Core::scene.gameObjects.back().m_meshRenderer.setTexture(Renderer::MeshRenderer::TextureType::Albedo, Engine::Core::scene.textures["Dirt-Block"]);
 
     Engine::GameObject testObj;
-    testObj.transform.position = {2,0,0};
-    testObj.m_meshRenderer.setMesh(scene.meshes.back());
-    testObj.m_meshRenderer.setShader(scene.GetShader("Lit"));
-    testObj.m_meshRenderer.setTexture(Renderer::MeshRenderer::TextureType::Albedo, scene.textures["Dirt-Block"]);
-    scene.gameObjects.push_back(testObj);
+    testObj.transform.scale = glm::vec3(10);
+    testObj.m_meshRenderer.setMesh(Engine::Core::scene.meshes[1]);
+    testObj.m_meshRenderer.setShader(Engine::Core::scene.GetShader("Lit"));
+    Engine::Core::scene.gameObjects.push_back(testObj);
 
-    if constexpr(false) { //Generate Chunk
-      static const glm::ivec3 chunkSize = {16,16,16};
-      std::vector<Renderer::Transform> instances;
-
-      std::mt19937 gen(std::chrono::high_resolution_clock::now().time_since_epoch().count());
-      std::uniform_int_distribution<uint8_t> genBlock(0,1);
-      for(int x = 0; x < chunkSize.x; x++) {
-        for(int y = 0; y < chunkSize.y; y++) {
-          for(int z = 0; z < chunkSize.z; z++) {
-            int block = genBlock(gen);
-            if(block == 0) continue;
-
-            instances.push_back(Renderer::Transform{{x,y,z}});
-          }
-        }
-      }
-
-      scene.gameObjects.back().m_meshRenderer.setTransforms(instances);
-    } //Generate Chunk
-
-    scene.lights = {
-      Renderer::Light{{0,0,0}, {1,0,0,1}, 25.0f},
-      Renderer::Light{{0,0,0}, {0,1,0,1}, 25.0f},
-      Renderer::Light{{0,0,0}, {0,0,1,1}, 25.0f},
-      Renderer::Light{{0,0,0}, {1,1,1,1}, 25.0f},
+    Engine::Core::scene.lights = {
+      // Renderer::Light{{0,0,0}, {1,0,0,1}, 10.0f},
+      // Renderer::Light{{0,0,0}, {0,1,0,1}, 10.0f},
+      // Renderer::Light{{0,0,0}, {0,0,1,1}, 10.0f},
+      Renderer::Light{{0,0,0}, {1,1,1,1}, 10.0f},
     };
   } //Init Scene
 
@@ -324,44 +116,35 @@ int main(int argc, char *argv[]) {
     while(const auto &eventOpt = Renderer::Core::window->pollEvent()) {
       const auto &event = *eventOpt;
 
-      if(event.is<sf::Event::Closed>()) {
-        Renderer::Core::window->close();
-
-        Renderer::Core::end();
-
-        UI::Core::end();
-      }
+      if(event.is<sf::Event::Closed>()) Engine::Core::end();
       else if(const auto *resized = event.getIf<sf::Event::Resized>()) Renderer::Core::UpdateWindowSize();
       else if(event.is<sf::Event::FocusLost>()) User::HandleFocusLost();
 
       else if(const auto *keyPressed = event.getIf<sf::Event::KeyPressed>()) {
         User::HandleKeyPressed(keyPressed);
-        if(keyPressed->code == sf::Keyboard::Key::F1) {
-          wireframeMode = !wireframeMode;
-          glPolygonMode(GL_FRONT_AND_BACK, wireframeMode? GL_LINE : GL_FILL);
-        }
-        else if(keyPressed->code == sf::Keyboard::Key::F2) doPost = !doPost;
-        else if(keyPressed->code == sf::Keyboard::Key::F3) paused = !paused;
+        if(keyPressed->code == sf::Keyboard::Key::F1) Engine::Core::ToggleWireframeMode();
+        else if(keyPressed->code == sf::Keyboard::Key::F2) Engine::Core::doPost = !Engine::Core::doPost;
+        else if(keyPressed->code == sf::Keyboard::Key::F3) Engine::Core::paused = !Engine::Core::paused;
 
-        else if(keyPressed->code == sf::Keyboard::Key::F11) ToggleBorderlessFullscreen(*Renderer::Core::window);
+        else if(keyPressed->code == sf::Keyboard::Key::F11) Renderer::Core::ToggleBorderlessFullscreen();
       }
-      else if(const auto *mouseButtonPressed = event.getIf<sf::Event::MouseButtonPressed>()) {
-        User::HandleMouseButtonPressed(mouseButtonPressed);
-      }
+      else if(const auto *mouseButtonPressed = event.getIf<sf::Event::MouseButtonPressed>()) User::HandleMouseButtonPressed(mouseButtonPressed);
       else if(const auto *mouseButtonReleased = event.getIf<sf::Event::MouseButtonReleased>()) User::HandleMouseButtonReleased(mouseButtonReleased);
       else if(const auto *mouseWheelScroll = event.getIf<sf::Event::MouseWheelScrolled>()) {
         if(sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space)) {
-          speed += mouseWheelScroll->delta;
-          speed = std::clamp(speed, 0, 200);
+          Engine::Core::speed += mouseWheelScroll->delta;
+          Engine::Core::speed = std::clamp(Engine::Core::speed, 0, 200);
         }
       }
     }
 
     static float t = 0;
-    if(paused == false) t += System::deltaTime;
+    if(Engine::Core::paused == false) t += System::deltaTime;
 
     { //Update
       System::update();
+      User::update();
+      Engine::Core::update(System::deltaTime);
 
       User::Cursor::lockState = User::CursorLockMode::None;
       if(sf::Mouse::isButtonPressed(sf::Mouse::Button::Right) && Renderer::Core::window->hasFocus()) { //Camera Control
@@ -384,7 +167,7 @@ int main(int argc, char *argv[]) {
           else if(sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LControl)) speed *= slowModeSpeed;
           else speed *= defaultModeSpeed;
 
-          scene.camera->transform.position += (scene.camera->transform.rotation * glm::normalize(moveDir)) * speed;
+          Engine::Core::scene.camera->transform.position += (Engine::Core::scene.camera->transform.rotation * glm::normalize(moveDir)) * speed;
         }
 
         if(glm::length(glm::vec2(User::Cursor::delta)) != 0) {
@@ -392,95 +175,76 @@ int main(int argc, char *argv[]) {
 
           const glm::quat pitch = glm::angleAxis(lookDelta.y, glm::vec3(1,0,0));
           const glm::quat yaw = glm::angleAxis(lookDelta.x, glm::vec3(0,1,0));
-          scene.camera->transform.rotation = glm::normalize(yaw * scene.camera->transform.rotation * pitch);
+          Engine::Core::scene.camera->transform.rotation = glm::normalize(yaw * Engine::Core::scene.camera->transform.rotation * pitch);
         }
       } //Camera Control
 
       { //Lighting
-        scene.update();
+        Engine::Core::scene.update();
         
-        static constexpr float lightRadius = 5;
+        static constexpr float lightRadius = 3;
         static constexpr float lightSpeed = 1;
-        for(int i = 0; i < scene.lights.size(); i++) {
+        for(int i = 0; i < Engine::Core::scene.lights.size(); i++) {
           float lightT = t + glm::two_pi<float>() * i / 4.0f;
 
-          scene.lights[i].transform.position = glm::vec3{
-            glm::cos(lightT * lightSpeed) * lightRadius,
-            1,
-            -glm::sin(lightT * lightSpeed) * lightRadius
-          };
+          Engine::Core::scene.lights[i].transform.position = glm::vec3{
+             glm::cos(lightT * lightSpeed),
+             glm::sin(lightT * lightSpeed + i),
+            -glm::sin(lightT * lightSpeed)
+          } * lightRadius;
         }
       } //Lighting
-
-      User::update();
-      UI::Core::update(System::deltaTime);
-
-      { // Live UI updates
-        static int renderMode = 0;
-        static bool* renderModes[3] = {&normalView, &uvView, &depthView};
-
-        int nextMode = 0;
-        for(int i = 0; i < 3; i++) {
-          if((*renderModes[i]) == false || (i + 1) == renderMode) continue;
-
-          nextMode = i + 1;
-          break;
-        }
-
-        if(nextMode == 0 && renderMode > 0 && (*renderModes[renderMode - 1])) nextMode = renderMode;
-
-        if(nextMode != renderMode) {
-          renderMode = nextMode;
-          for(int i = 0; i < 3; i++) (*renderModes[i]) = ((i + 1) == renderMode);
-        }
-
-        Renderer::PostProcess::SetRenderMode(static_cast<Renderer::RenderMode>(renderMode));
-        Renderer::PostProcess::SetActive(doPost);
-
-        const float fps = (System::deltaTime > 0.0f) ? (1.0f / System::deltaTime) : 0.0f;
-        if(speedText)     speedText->setString("Speed:  " + std::to_string(speed) + "%");
-        if(fpsText)       fpsText->setString("FPS:  " + std::to_string(static_cast<int>(fps)));
-        if(frameTimeText) {
-          char buf[32];
-          snprintf(buf, sizeof(buf), "MS:  %.2f", System::deltaTime * 1000.0f);
-          frameTimeText->setString(buf);
-        }
-        if(topBar) topBar->setSize({static_cast<float>(UI::Core::windowSize.x), 28.f});
-        fpsGraph.update(fps, System::deltaTime);
-
-        // Slide panel animation
-        const float targetX = panelVisible ? 0.f : -220.f;
-        panelX += (targetX - panelX) * std::min(1.f, System::deltaTime * 12.f);
-        if(sidePanel) sidePanel->setPosition({panelX, 28.f});
-      } // Live UI updates
     } //Update
     { //Render
       Renderer::Core::clear();
 
       { //Scene
-        { //GL Init
-          glEnable(GL_DEPTH_TEST);
-          glDepthMask(GL_TRUE);
-          glDepthFunc(GL_LESS);
+        Engine::Core::BeginWorldRender();
 
-          glEnable(GL_CULL_FACE);
-          glCullFace(GL_BACK);
-          glFrontFace(GL_CW);
-          glDisable(GL_BLEND);
+        start_shadows();
+        const Renderer::Light &light = Engine::Core::scene.lights[0];
+        const glm::mat4x4 lightProj = Engine::Core::scene.camera->getProjectionMatrix(Renderer::Core::windowSize);
+        const glm::mat4x4 lightView = glm::lookAt(light.transform.position, glm::vec3(0), {0,1,0});
 
-          glEnable(GL_BLEND);
-          glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        shadowShader->setUniform("uLightSpace", lightProj * lightView);
+        for(const Engine::GameObject &gameObject : Engine::Core::scene.gameObjects) {
+          shadowShader->setUniform("uModel", gameObject.transform.getModelMatrix());
 
-          glPolygonMode(GL_FRONT_AND_BACK, wireframeMode? GL_LINE : GL_FILL);
-        } //GL Init
+          gameObject.m_meshRenderer.getMesh()->use();
+          gameObject.m_meshRenderer.getMesh()->draw();
+        }
+
+        if(sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space)) {
+          const sf::Vector2u texSize = {
+            static_cast<unsigned int>(shadowDepthTex.getSize().x),
+            static_cast<unsigned int>(shadowDepthTex.getSize().y)
+          };
+
+          std::vector<float> depth(texSize.x * texSize.y);
+          shadowDepthTex.readImage(depth.data(), GL_DEPTH_COMPONENT, GL_FLOAT, static_cast<GLsizei>(depth.size() * sizeof(float)), 0);
+          
+          std::vector<uint8_t> pixels(depth.size() * 4);
+          for(int i = 0; i < depth.size(); i++) {
+            uint8_t v = static_cast<uint8_t>(depth[i] * 255.0f);
+            pixels[i * 4 + 0] = v;
+            pixels[i * 4 + 1] = v;
+            pixels[i * 4 + 2] = v;
+            pixels[i * 4 + 3] = 255;
+          }
+
+          sf::Image image(texSize, pixels.data());
+          image.flipVertically();
+          bool x = image.saveToFile(System::PATH+"/assets/shadow_test.png");
+        }
 
         Renderer::PostProcess::start();
-        if(normalView == false && uvView == false) scene.skybox.draw(scene.camera.get());
+        if(Engine::Core::normalView == false && Engine::Core::uvView == false) {
+          Engine::Core::scene.skybox.draw(Engine::Core::scene.camera.get());
+        }
 
-        // ExecuteRenderCommands();
-        scene.draw();
+        Engine::Core::scene.draw();
 
-        Renderer::PostProcess::finish(scene.camera.get(), t);
+        Renderer::PostProcess::finish(Engine::Core::scene.camera.get(), Engine::Core::sceneTime);
 
         { //Draw Lights
           GLint polygonMode[2];
@@ -492,9 +256,9 @@ int main(int argc, char *argv[]) {
 
           Renderer::MeshRenderer lightRenderer;
           lightRenderer.setMesh(lightMesh);
-          lightRenderer.setShader(scene.GetShader("Unlit"));
+          lightRenderer.setShader(Engine::Core::scene.GetShader("Unlit"));
 
-          for(const Renderer::Light &light : scene.lights) {
+          for(const Renderer::Light &light : Engine::Core::scene.lights) {
             Renderer::MeshCreator::SetMeshColor(*lightMesh.get(), light.color);
             lightRenderer.setTransform(light.transform);
             lightRenderer.draw();
@@ -504,25 +268,10 @@ int main(int argc, char *argv[]) {
         } //Draw Lights
       } //Scene
       { //UI
-        { //GL Init
-          glBindVertexArray(0);
-          glBindBuffer(GL_ARRAY_BUFFER, 0);
-          glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-          glUseProgram(0);
-
-          glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
-
-          Renderer::Core::window->pushGLStates();
-        } //GL Init
+        Engine::Core::BeginUIRender();
 
         UI::Core::draw();
-
-        // Draw performance graph — PS=167, graph bg at PS+88=255
-        if(sidePanel != nullptr && panelX > -219.f) {
-          const sf::Vector2f pos = sidePanel->getLocalPosition();
-          fpsGraph.draw(sf::FloatRect{{pos.x + 12.f, pos.y + graphPanelY}, {196.f, 86.f}},
-              sf::Color{50, 185, 255, 180});
-        }
+        Engine::Core::DrawUI();
 
         Renderer::Core::window->popGLStates();
       } //UI

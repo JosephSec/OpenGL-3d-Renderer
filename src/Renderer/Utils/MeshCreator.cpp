@@ -1,12 +1,32 @@
 #include <Renderer/Utils/MeshCreator.hpp>
 using namespace Renderer;
 
+#include <iostream>
+
 
 void MeshCreator::SetMeshColor(Mesh &_mesh, const glm::vec4 _color) {
   _mesh.editVertices([&_color](std::vector<Mesh::Vertex> _vertices) {
     for(Mesh::Vertex &vertex : _vertices) {
       vertex.color = _color;
     }
+    return _vertices;
+  });
+}
+void MeshCreator::FlipMeshFaces(Mesh &_mesh) {
+  _mesh.editIndices([](std::vector<Mesh::Index> _indices) {
+    const unsigned int faceCount = _indices.size() / 3;
+    if(faceCount < 1) {
+      std::cout << "[MESH CREATOR WARNING]: Not enough indices to flip faces\n";
+      return _indices;
+    }
+
+    for(int i = 0; i < faceCount; i++) {
+      std::swap(_indices[i * 3], _indices[i * 3 + 1]);
+    }
+    return _indices;
+  });
+  _mesh.editVertices([](std::vector<Mesh::Vertex> _vertices) {
+    for(Mesh::Vertex &vertex : _vertices) vertex.normal = -vertex.normal;
     return _vertices;
   });
 }

@@ -27,6 +27,7 @@ namespace Renderer {
 
 
     static void SetMeshColor(Mesh &_mesh, const glm::vec4 _color);
+    static void FlipMeshFaces(Mesh &_mesh);
 
 
     //3D

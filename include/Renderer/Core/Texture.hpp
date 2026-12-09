@@ -24,12 +24,17 @@ namespace Renderer {
 
 
     void uploadImage(const void *_pixels, GLenum _format, GLenum _type, int _level);
+    void readImage(void *_pixels, GLenum _format, GLenum _type, GLsizei _bufSize, int _level) const;
 
     void bindUnit(GLuint _unit) const noexcept;
     void generateMipmaps() const noexcept;
 
     inline GLuint getID() const noexcept {
       return m_id;
+    }
+
+    inline glm::ivec2 getSize() const noexcept {
+      return m_size;
     }
 
 

@@ -65,6 +65,9 @@ Texture &Texture::operator=(Texture &&_o) {
 void Texture::uploadImage(const void *_pixels, GLenum _format, GLenum _type, int _level) {
   glTextureSubImage2D(m_id, _level, 0,0, m_size.x,m_size.y, _format, _type, _pixels);
 }
+void Texture::readImage(void *_pixels, GLenum _format, GLenum _type, GLsizei _bufSize, int _level) const {
+  glGetTextureImage(m_id, _level, _format, _type, _bufSize, _pixels);
+}
 
 void Texture::bindUnit(GLuint _unit) const noexcept {
   glBindTextureUnit(_unit, m_id);
