@@ -98,10 +98,6 @@ static void init_renderer() {
 
   Renderer::Core::window->setActive(true);
 
-  scene.loadShader("Unlit");
-  scene.loadShader("Lit", true);
-  scene.loadShader("Grass", true);
-
   scene.camera = std::make_shared<Renderer::Camera>();
   scene.camera->farPlane = 1000;
   scene.camera->fov = 90;
@@ -276,6 +272,10 @@ int main(int argc, char *argv[]) {
   { //Init Scene
     scene.init();
 
+    scene.loadShader("Unlit");
+    scene.loadShader("Lit", true);
+    scene.loadShader("Grass", true);
+
     scene.meshes.push_back(std::make_shared<Renderer::Mesh>(Renderer::MeshCreator::Cube()));
     scene.textures.insert({"Dirt-Block", std::make_shared<Renderer::Texture>(System::PATH+"/assets/textures/dirt_block.png")});
 
@@ -283,6 +283,13 @@ int main(int argc, char *argv[]) {
     scene.gameObjects.back().m_meshRenderer.setMesh(scene.meshes.back());
     scene.gameObjects.back().m_meshRenderer.setShader(scene.GetShader("Lit"));
     scene.gameObjects.back().m_meshRenderer.setTexture(Renderer::MeshRenderer::TextureType::Albedo, scene.textures["Dirt-Block"]);
+
+    Engine::GameObject testObj;
+    testObj.transform.position = {2,0,0};
+    testObj.m_meshRenderer.setMesh(scene.meshes.back());
+    testObj.m_meshRenderer.setShader(scene.GetShader("Lit"));
+    testObj.m_meshRenderer.setTexture(Renderer::MeshRenderer::TextureType::Albedo, scene.textures["Dirt-Block"]);
+    scene.gameObjects.push_back(testObj);
 
     if constexpr(false) { //Generate Chunk
       static const glm::ivec3 chunkSize = {16,16,16};
