@@ -34,7 +34,9 @@ namespace Engine {
 
     std::vector<std::shared_ptr<Renderer::Mesh>> meshes;
     std::map<std::string, std::shared_ptr<Renderer::Texture>> textures;
+
     std::vector<Renderer::Light> lights;
+    glm::vec3 ambientLighting;
 
     std::shared_ptr<Renderer::Camera> camera;
     Renderer::Skybox skybox;

@@ -30,6 +30,9 @@ void Scene::update() {
 
   for(const auto &shader : m_lighting_shaders) {
     shader->use();
+
+    shader->setUniform("uAmbientLighting", ambientLighting);
+
     for(int i = 0; i < lights.size(); i++) {
       const std::string prefix = "uLights[" + std::to_string(i) + "].";
       shader->setUniform(prefix + "position", lights[i].transform.position);

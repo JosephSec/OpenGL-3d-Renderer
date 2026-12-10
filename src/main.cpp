@@ -63,23 +63,24 @@ static void init_renderer() {
   Renderer::Core::initSkybox("Skybox");
 
   Renderer::Core::window->setActive(true);
-
-  Engine::Core::scene.camera = std::make_shared<Renderer::Camera>();
-  Engine::Core::scene.camera->farPlane = 1000;
-  Engine::Core::scene.camera->fov = 90;
-
-  Engine::Core::scene.skybox.loadFromFolder(System::PATH+"/assets/textures/skyboxs/OvercastSunset");
 }
 int main(int argc, char *argv[]) {
   System::init();
   init_renderer();
   Engine::Core::init();
-  
+
   shadowShader = std::make_shared<Renderer::Shader>("Shadow");
 
 
   { //Init Scene
     Engine::Core::scene.init();
+
+    Engine::Core::scene.camera = std::make_shared<Renderer::Camera>();
+    Engine::Core::scene.camera->farPlane = 1000;
+    Engine::Core::scene.camera->fov = 90;
+
+    Engine::Core::scene.skybox.loadFromFolder(System::PATH+"/assets/textures/skyboxs/OvercastSunset");
+
 
     Engine::Core::scene.meshes.push_back(std::make_shared<Renderer::Mesh>(Renderer::MeshCreator::Cube()));
     Engine::Core::scene.meshes.push_back(std::make_shared<Renderer::Mesh>(Renderer::MeshCreator::Cube()));
@@ -87,7 +88,6 @@ int main(int argc, char *argv[]) {
 
     Engine::Core::scene.loadShader("Unlit");
     Engine::Core::scene.loadShader("Lit", true);
-    // Engine::Core::scene.loadShader("Grass", true);
 
     Engine::Core::scene.textures.insert({"Dirt-Block", std::make_shared<Renderer::Texture>(System::PATH+"/assets/textures/dirt_block.png")});
 
@@ -104,11 +104,12 @@ int main(int argc, char *argv[]) {
     Engine::Core::scene.gameObjects.push_back(testObj);
 
     Engine::Core::scene.lights = {
-      // Renderer::Light{{0,0,0}, {1,0,0,1}, 10.0f},
-      // Renderer::Light{{0,0,0}, {0,1,0,1}, 10.0f},
-      // Renderer::Light{{0,0,0}, {0,0,1,1}, 10.0f},
-      Renderer::Light{{0,0,0}, {1,1,1,1}, 10.0f},
+      // Renderer::Light{{0,0,0}, {1,0,0,1}, 7.5f},
+      // Renderer::Light{{0,0,0}, {0,1,0,1}, 7.5f},
+      // Renderer::Light{{0,0,0}, {0,0,1,1}, 7.5f},
+      Renderer::Light{{0,0,0}, {1,1,1,1}, 7.5f},
     };
+    Engine::Core::scene.ambientLighting = {.1,.1,.1};
   } //Init Scene
 
 
@@ -201,41 +202,57 @@ int main(int argc, char *argv[]) {
       { //Scene
         Engine::Core::BeginWorldRender();
 
-        start_shadows();
-        const Renderer::Light &light = Engine::Core::scene.lights[0];
-        const glm::mat4x4 lightProj = Engine::Core::scene.camera->getProjectionMatrix(Renderer::Core::windowSize);
-        const glm::mat4x4 lightView = glm::lookAt(light.transform.position, glm::vec3(0), {0,1,0});
+        { //Shadow Pass
+          start_shadows();
+          const Renderer::Light &light = Engine::Core::scene.lights[0];
+          const glm::mat4x4 lightProj = Engine::Core::scene.camera->getProjectionMatrix(Renderer::Core::windowSize);
+          const glm::mat4x4 lightView = glm::lookAt(light.transform.position, glm::vec3(0), {0,1,0});
+          const glm::mat4x4 lightSpace = lightProj * lightView;
 
-        shadowShader->setUniform("uLightSpace", lightProj * lightView);
-        for(const Engine::GameObject &gameObject : Engine::Core::scene.gameObjects) {
-          shadowShader->setUniform("uModel", gameObject.transform.getModelMatrix());
+          shadowShader->setUniform("uLightSpace", lightSpace);
+          for(const Engine::GameObject &gameObject : Engine::Core::scene.gameObjects) {
+            shadowShader->setUniform("uModel", gameObject.transform.getModelMatrix());
 
-          gameObject.m_meshRenderer.getMesh()->use();
-          gameObject.m_meshRenderer.getMesh()->draw();
-        }
-
-        if(sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space)) {
-          const sf::Vector2u texSize = {
-            static_cast<unsigned int>(shadowDepthTex.getSize().x),
-            static_cast<unsigned int>(shadowDepthTex.getSize().y)
-          };
-
-          std::vector<float> depth(texSize.x * texSize.y);
-          shadowDepthTex.readImage(depth.data(), GL_DEPTH_COMPONENT, GL_FLOAT, static_cast<GLsizei>(depth.size() * sizeof(float)), 0);
-          
-          std::vector<uint8_t> pixels(depth.size() * 4);
-          for(int i = 0; i < depth.size(); i++) {
-            uint8_t v = static_cast<uint8_t>(depth[i] * 255.0f);
-            pixels[i * 4 + 0] = v;
-            pixels[i * 4 + 1] = v;
-            pixels[i * 4 + 2] = v;
-            pixels[i * 4 + 3] = 255;
+            gameObject.m_meshRenderer.getMesh()->use();
+            gameObject.m_meshRenderer.getMesh()->draw();
           }
 
-          sf::Image image(texSize, pixels.data());
-          image.flipVertically();
-          bool x = image.saveToFile(System::PATH+"/assets/shadow_test.png");
-        }
+          if(sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Space)) {
+            const sf::Vector2u texSize = {
+              static_cast<unsigned int>(shadowDepthTex.getSize().x),
+              static_cast<unsigned int>(shadowDepthTex.getSize().y)
+            };
+
+            std::vector<float> depth(texSize.x * texSize.y);
+            shadowDepthTex.readImage(depth.data(), GL_DEPTH_COMPONENT, GL_FLOAT, static_cast<GLsizei>(depth.size() * sizeof(float)), 0);
+            
+            std::vector<uint8_t> pixels(depth.size() * 4);
+            for(int i = 0; i < depth.size(); i++) {
+              uint8_t v = static_cast<uint8_t>(depth[i] * 255.0f);
+              pixels[i * 4 + 0] = v;
+              pixels[i * 4 + 1] = v;
+              pixels[i * 4 + 2] = v;
+              pixels[i * 4 + 3] = 255;
+            }
+
+            sf::Image image(texSize, pixels.data());
+            image.flipVertically();
+            bool x = image.saveToFile(System::PATH+"/assets/shadow_test.png");
+          }
+
+          end_shadows();
+          
+
+          Engine::Core::scene.GetShader("Unlit")->use();
+          Engine::Core::scene.GetShader("Unlit")->setUniform("uLightSpace", lightSpace);
+          Engine::Core::scene.GetShader("Unlit")->setUniform("uShadowTex", 5);
+          
+          Engine::Core::scene.GetShader("Lit")->use();
+          Engine::Core::scene.GetShader("Lit")->setUniform("uLightSpace", lightSpace);
+          Engine::Core::scene.GetShader("Lit")->setUniform("uShadowTex", 5);
+          
+          shadowDepthTex.bindUnit(5);
+        } //Shadow Pass
 
         Renderer::PostProcess::start();
         if(Engine::Core::normalView == false && Engine::Core::uvView == false) {
