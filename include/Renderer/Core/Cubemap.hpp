@@ -3,7 +3,6 @@
 #include <Renderer/API.hpp>
 
 #include <GL/glew.h>
-#include <Renderer/Core/Shader.hpp>
 
 
 namespace Renderer {
@@ -23,10 +22,11 @@ namespace Renderer {
 
     void generateMipmaps() const noexcept;
 
-    void uploadFace(int _face, const void *_pixels, GLenum _format = GL_RGBA, GLenum _type = GL_UNSIGNED_BYTE, int _level = 0);
+    void uploadFace(int _face, const void *_pixels, GLenum _format, GLenum _type, int _level = 0);
+    void readFace(int _face, void *_pixels, GLenum _format, GLenum _type, GLsizei _bufSize, int _level = 0);
 
     void bindUnit(GLuint _unit) const;
-    inline GLuint id() const noexcept {
+    inline GLuint getID() const noexcept {
       return m_id;
     }
 

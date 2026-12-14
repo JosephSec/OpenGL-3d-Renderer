@@ -16,13 +16,6 @@ in VS_OUT {
 } fs_in;
 
 
-//try and get normal maps working
-//try and get normal maps working
-//try and get normal maps working
-//try and get normal maps working
-//try and get normal maps working
-
-
 float CalculateShadow() {
   vec3 projCoords = fs_in.fragPosLightSpace.xyz / fs_in.fragPosLightSpace.w;
   projCoords = projCoords * .5 + .5;
@@ -54,7 +47,7 @@ void main() {
 
   float shadow = CalculateShadow();
 
-  outColor = (1.0 - shadow) * color;
+  outColor = vec4(color.rgb * (1.0 - shadow), color.a);
   outNormal = vec4(normalize(vNormal), 1);
   outUV     = vec4(normalize(vUV), 0, 1);
 }

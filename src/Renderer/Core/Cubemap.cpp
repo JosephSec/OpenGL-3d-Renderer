@@ -47,6 +47,9 @@ void Cubemap::uploadFace(int _face, const void *_pixels, GLenum _format, GLenum 
   const int size = std::max(m_size >> _level, 1);
   glTextureSubImage3D(m_id, _level, 0,0,_face, size,size, 1, _format, _type, _pixels);
 }
+void Cubemap::readFace(int _face, void *_pixels, GLenum _format, GLenum _type, GLsizei _bufSize, int _level) {
+  glGetTextureSubImage(m_id, _level, 0,0,_face, m_size,m_size,1, _format, _type, _bufSize, _pixels);
+}
 
 void Cubemap::bindUnit(GLuint _unit) const {
   glBindTextureUnit(_unit, m_id);

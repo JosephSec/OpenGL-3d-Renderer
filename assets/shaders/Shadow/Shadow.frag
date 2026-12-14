@@ -1,5 +1,11 @@
 #version 430
+in vec3 vWorldPos;
+
+uniform vec3 uLightPos;
+uniform float uLightRadius;
+
 
 void main() {
-  // gl_FragDepth = gl_FragCoord.z;
+  float lightDistance = length(vWorldPos - uLightPos);
+  gl_FragDepth = lightDistance / uLightRadius;
 }

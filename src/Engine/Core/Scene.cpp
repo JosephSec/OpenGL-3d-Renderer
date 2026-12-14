@@ -38,6 +38,7 @@ void Scene::update() {
       shader->setUniform(prefix + "position", lights[i].transform.position);
       shader->setUniform(prefix + "color", lights[i].color);
       shader->setUniform(prefix + "radius", lights[i].radius);
+      // lights[i].useShadow(shader, i);
     }
   }
 }
