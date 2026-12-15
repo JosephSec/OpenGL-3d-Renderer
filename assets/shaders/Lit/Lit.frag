@@ -10,8 +10,11 @@ layout (location = 2) out vec4 outUV;
 
 uniform sampler2D uAlbedoTex;
 
+uniform vec3 uViewPos;
+
 
 const uint MAX_LIGHTS = 10;
+const float SHADOW_BIAS = 0.7;
 
 struct Light {
   vec3 position;
@@ -24,18 +27,33 @@ uniform Light uLights[MAX_LIGHTS];
 uniform vec3 uAmbientLighting;
 
 
+const vec3 sampleOffsetDirections[20] = vec3[](
+  vec3( 1,  1,  1), vec3( 1, -1,  1), vec3(-1, -1,  1), vec3(-1,  1,  1), 
+  vec3( 1,  1, -1), vec3( 1, -1, -1), vec3(-1, -1, -1), vec3(-1,  1, -1),
+  vec3( 1,  1,  0), vec3( 1, -1,  0), vec3(-1, -1,  0), vec3(-1,  1,  0),
+  vec3( 1,  0,  1), vec3(-1,  0,  1), vec3( 1,  0, -1), vec3(-1,  0, -1),
+  vec3( 0,  1,  1), vec3( 0, -1,  1), vec3( 0, -1, -1), vec3( 0,  1, -1)
+);
 float CalculateShadow(Light light) {
   vec3 fragToLight = vPosition - light.position;
   float currentDepth = length(fragToLight);
 
-  float shadow = 0;
-
   vec3 lightDir = normalize(light.position - vPosition);
-  float bias = max(0.05 * (1.0 - dot(normalize(vNormal), lightDir)), 0.005);
-  float diskRadius = currentDepth * 0.005;
+  float bias = max(SHADOW_BIAS * (1.0 - dot(normalize(vNormal), lightDir)), SHADOW_BIAS * 0.1);
 
-  float closestDepth = texture(light.shadowMap, fragToLight).r * light.radius;
-  if(currentDepth - bias > closestDepth) shadow += 1;
+  float shadow = 0.0;
+  int samples = 20;
+
+  float diskRadius = (currentDepth / light.radius) * .04;
+
+  for(int i = 0; i < samples; ++i) {
+    float closestDepth = texture(light.shadowMap, fragToLight + sampleOffsetDirections[i] * diskRadius).r;
+    closestDepth *= light.radius; // Undo [0, 1] normalization
+    if(currentDepth - bias > closestDepth) {
+      shadow += 1.0;
+    }
+  }
+  shadow /= float(samples);
 
   return shadow;
 }
@@ -45,6 +63,7 @@ vec3 SampleLight(int _lightIndex) {
   if(dist > uLights[_lightIndex].radius) return vec3(0);
   float d = clamp(dot(vNormal, normalize(direction)), 0,1);
 
+  if(d <= 0) return vec3(0);
   float attenuation = (1 - (dist / uLights[_lightIndex].radius)) * d;
   float shadow = CalculateShadow(uLights[_lightIndex]);
 
@@ -58,12 +77,7 @@ vec3 CalculateLighting() {
   return (texture(uAlbedoTex, vUV) * vColor).rgb * (pointLightSum + uAmbientLighting);
 }
 void main() {
-  const vec4 color = texture(uAlbedoTex, vUV) * vColor;
-
   outColor  = vec4(CalculateLighting(), 1);
-  
-  // outColor  = vec4(vec3(CalculateShadow(uLights[0])), 1);
-
   outNormal = vec4(normalize(vNormal), 1);
-  outUV     = vec4(normalize(vUV), 0, 1);
+  outUV     = vec4(vUV, 0, 1);
 }

@@ -79,6 +79,9 @@ int main(int argc, char *argv[]) {
     scene.camera->farPlane = 1000;
     scene.camera->fov = 90;
 
+    scene.camera->transform.position = glm::vec3{4,4,4};
+    scene.camera->transform.rotation = glm::quatLookAt(glm::normalize(-scene.camera->transform.position), glm::vec3{0,1,0});
+
     scene.skybox.loadFromFolder(System::PATH+"/assets/textures/skyboxs/OvercastSunset");
 
 
@@ -116,7 +119,7 @@ int main(int argc, char *argv[]) {
       Renderer::Light{{0,0,0}, {1,1,1,1}, 10.0f},
     };
     for(Renderer::Light &light : scene.lights) {
-      light.color.a = .5f;
+      light.color.a = .75f;
     }
     scene.ambientLighting = {.1,.1,.1};
   } //Init Scene
@@ -205,6 +208,9 @@ int main(int argc, char *argv[]) {
         }
 
         Engine::Core::scene.update();
+
+        Engine::Core::scene.GetShader("Lit")->use();
+        Engine::Core::scene.GetShader("Lit")->setUniform("uViewPos", Engine::Core::scene.camera->transform.position);
       } //Lighting
     } //Update
     { //Render
