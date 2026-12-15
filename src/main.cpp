@@ -6,10 +6,10 @@
 #include <Renderer/Core/Mesh.hpp>
 #include <Renderer/Core/Texture.hpp>
 #include <Renderer/Core/Skybox.hpp>
-#include <Renderer/Core/PostProcess.hpp>
 #include <Renderer/Core/Camera.hpp>
 #include <Renderer/Core/Light.hpp>
 #include <Renderer/Core/MeshRenderer.hpp>
+#include <Renderer/Passes/PostProcess.hpp>
 #include <Renderer/Utils/MeshCreator.hpp>
 
 #include <UI/Core.hpp>
@@ -28,30 +28,38 @@
 #include <iostream>
 
 
+static constexpr int SHADOW_RES = 400;
 static GLuint fbo;
 static std::shared_ptr<Renderer::Shader> shadowShader;
 static std::vector<Renderer::Cubemap> shadowMap;
-static void end_shadows() {
-  glBindFramebuffer(GL_FRAMEBUFFER, 0);
-  glDeleteFramebuffers(1, &fbo);
+static void init_shadows() {
+  glCreateFramebuffers(1, &fbo);
+
+  glNamedFramebufferDrawBuffer(fbo, GL_NONE);
+  glNamedFramebufferReadBuffer(fbo, GL_NONE);
 }
 static bool start_shadows() {
-  const int lightCount = Engine::Core::scene.lights.size();
+  if(fbo == 0) init_shadows();
 
-  shadowMap.clear();
+  const int lightCount = Engine::Core::scene.lights.size();
+  const int prevLightCount = shadowMap.size();
+
   shadowMap.reserve(lightCount);
+  for(int i = prevLightCount; i < lightCount; i++) {
+    shadowMap.emplace_back(SHADOW_RES, GL_DEPTH_COMPONENT24, 1);
+    shadowMap.back()();
+  }
 
   if(lightCount <= 0) {
     std::cout << "[SHADOW ERROR]: No lights to cast shadows with, skipping shadow pass\n";
     return false;
   }
 
-  glCreateFramebuffers(1, &fbo);
-
-  glNamedFramebufferDrawBuffer(fbo, GL_NONE);
-  glNamedFramebufferReadBuffer(fbo, GL_NONE);
-
   return true;
+}
+static void end_shadows() {
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  glDeleteFramebuffers(1, &fbo);
 }
 
 
@@ -86,25 +94,75 @@ int main(int argc, char *argv[]) {
 
 
     scene.meshes.push_back(std::make_shared<Renderer::Mesh>(Renderer::MeshCreator::Cube()));
-    scene.meshes.push_back(std::make_shared<Renderer::Mesh>(Renderer::MeshCreator::Cube()));
-    Renderer::MeshCreator::FlipMeshFaces(*scene.meshes.back());
+    scene.meshes.push_back(std::make_shared<Renderer::Mesh>(Renderer::MeshCreator::Cube({Renderer::Transform({}, glm::quat(), {1/8.0f, 5/8.0f, 1/8.0f})})));
+    // scene.meshes.push_back(std::make_shared<Renderer::Mesh>(Renderer::MeshCreator::Cube()));
+    // Renderer::MeshCreator::FlipMeshFaces(*scene.meshes.back());
 
     scene.loadShader("Unlit");
     scene.loadShader("Lit", true);
 
     scene.textures.insert({"Dirt-Block", std::make_shared<Renderer::Texture>(System::PATH+"/assets/textures/dirt_block.png")});
+    scene.textures.insert({"Torch",      std::make_shared<Renderer::Texture>(System::PATH+"/assets/textures/torch.png")});
 
 
-    scene.gameObjects.push_back(Engine::GameObject());
-    scene.gameObjects.back().m_meshRenderer.setMesh(scene.meshes[0]);
-    scene.gameObjects.back().m_meshRenderer.setShader(scene.GetShader("Lit"));
-    scene.gameObjects.back().m_meshRenderer.setTexture(Renderer::MeshRenderer::TextureType::Albedo, Engine::Core::scene.textures["Dirt-Block"]);
+    Engine::GameObject dirtBlock;
+    dirtBlock.setTransform(Renderer::Transform({-1,0,0}));
+    dirtBlock.m_meshRenderer.setMesh(scene.meshes[0]);
+    dirtBlock.m_meshRenderer.setShader(scene.GetShader("Lit"));
+    dirtBlock.m_meshRenderer.setTexture(Renderer::MeshRenderer::TextureType::Albedo, Engine::Core::scene.textures["Dirt-Block"]);
+    scene.gameObjects.push_back(dirtBlock);
 
-    Engine::GameObject testObj;
-    testObj.transform.scale = glm::vec3(10);
-    testObj.m_meshRenderer.setMesh(scene.meshes[1]);
-    testObj.m_meshRenderer.setShader(scene.GetShader("Lit"));
-    scene.gameObjects.push_back(testObj);
+    Engine::GameObject torch;
+    torch.m_meshRenderer.setMesh(scene.meshes[1]);
+    torch.m_meshRenderer.setShader(scene.GetShader("Unlit"));
+    torch.m_meshRenderer.setTexture(Renderer::MeshRenderer::TextureType::Albedo, Engine::Core::scene.textures["Torch"]);
+    torch.m_meshRenderer.getMesh()->editVertices([](auto _vertices) {
+      const int vertexCount = _vertices.size();
+      const int faceCount = vertexCount / 6;
+
+      const float uvScale = 2 / 10.0f;
+
+      for(int i = 0; i < 6; i++) {
+        float &uvA = _vertices[2 * 6 + i].uv.y;
+        if(uvA >= .999f) uvA = 1 - uvScale;
+        else if(uvA <= .001f) uvA = 1;
+
+        _vertices[3 * 6 + i].uv.y *= uvScale;
+      }
+
+      return _vertices;
+    });
+    scene.gameObjects.push_back(torch);
+
+
+    { //Create Instances
+      std::vector<Renderer::Transform> instances;
+      const glm::ivec3 chunkSize = {10,10,10};
+      instances.reserve(chunkSize.x * chunkSize.y * chunkSize.z);
+
+      std::mt19937 gen(std::chrono::high_resolution_clock().now().time_since_epoch().count());
+      std::uniform_int_distribution<int> rand(0,3);
+
+      for(int x = 0; x < chunkSize.x; x++) {
+        for(int y = 0; y < chunkSize.y; y++) {
+          for(int z = 0; z < chunkSize.z; z++) {
+            if(rand(gen) != 0) continue;
+
+            instances.push_back(Renderer::Transform(glm::vec3{x,y,z} - glm::vec3(chunkSize) / 2.0f));
+          }
+        }
+      }
+
+      scene.gameObjects[0].m_meshRenderer.setTransforms(instances);
+    } //Create Instances
+
+
+    // Engine::GameObject testObj;
+    // testObj.setTransform(Renderer::Transform({}, glm::quat(), glm::vec3(10)));
+    // testObj.m_meshRenderer.setMesh(scene.meshes[2]);
+    // testObj.m_meshRenderer.setShader(scene.GetShader("Lit"));
+    // scene.gameObjects.push_back(testObj);
+
 
     scene.lights = {
       Renderer::Light{{0,0,0}, {1,0,0,1}, 10.0f},
@@ -129,7 +187,10 @@ int main(int argc, char *argv[]) {
     while(const auto &eventOpt = Renderer::Core::window->pollEvent()) {
       const auto &event = *eventOpt;
 
-      if(event.is<sf::Event::Closed>()) Engine::Core::end();
+      if(event.is<sf::Event::Closed>()) {
+        Engine::Core::end();
+        end_shadows();
+      }
       else if(const auto *resized = event.getIf<sf::Event::Resized>()) Renderer::Core::UpdateWindowSize();
       else if(event.is<sf::Event::FocusLost>()) User::HandleFocusLost();
 
@@ -193,10 +254,13 @@ int main(int argc, char *argv[]) {
       } //Camera Control
 
       { //Lighting
-        static constexpr float lightRadius = 3;
-        static constexpr float lightSpeed = 1;
+        static constexpr float lightRadius = 2;
+        static constexpr float lightSpeed = .3f;
+
         const size_t lightCount = Engine::Core::scene.lights.size();
-        for(size_t i = 0; i < Engine::Core::scene.lights.size(); i++) {
+        std::vector<Renderer::Transform> instances(lightCount);
+
+        for(size_t i = 0; i < lightCount; i++) {
           float phase = glm::two_pi<float>() * static_cast<float >(i) / (static_cast<float>(lightCount));
           float angle = t * lightSpeed + phase;
 
@@ -205,7 +269,11 @@ int main(int argc, char *argv[]) {
              glm::sin(angle + i),
             -glm::sin(angle)
           } * lightRadius;
+
+          instances[i].position = Engine::Core::scene.lights[i].transform.position;
         }
+
+        Engine::Core::scene.gameObjects[1].m_meshRenderer.setTransforms(instances);
 
         Engine::Core::scene.update();
 
@@ -224,7 +292,6 @@ int main(int argc, char *argv[]) {
 
           std::shared_ptr<Renderer::Shader> shader = Engine::Core::scene.GetShader("Lit");
 
-          static constexpr int SHADOW_RES = 400;
           glViewport(0,0, SHADOW_RES,SHADOW_RES);
 
           Renderer::Camera lightCamera;
@@ -248,9 +315,7 @@ int main(int argc, char *argv[]) {
               glm::lookAt(lightPos, lightPos+ glm::vec3{ 0.0f,  0.0f, -1.0f}, glm::vec3{0, -1.0f,  0.0f})  // 5: -Z
             };
 
-            shadowMap.emplace_back(SHADOW_RES, GL_DEPTH_COMPONENT24, 1);
-            shadowMap.back()();
-            const GLuint shadowMapID = shadowMap.back().getID();
+            const GLuint shadowMapID = shadowMap[i].getID();
 
             shadowShader->use();
             shadowShader->setUniform("uLightPos", lightPos);
@@ -267,7 +332,8 @@ int main(int argc, char *argv[]) {
               shadowShader->setUniform("uLightSpace", lightSpace);
               
               for(const Engine::GameObject &gameObject : Engine::Core::scene.gameObjects) {
-                shadowShader->setUniform("uModel", gameObject.transform.getModelMatrix());
+                shadowShader->setUniform("uModel", gameObject.m_transform.getModelMatrix());
+                shadowShader->setUniform("uInstanced", gameObject.m_meshRenderer.isInstanced());
 
                 gameObject.m_meshRenderer.getMesh()->use();
                 gameObject.m_meshRenderer.getMesh()->draw();
@@ -282,7 +348,6 @@ int main(int argc, char *argv[]) {
           }
 
           glViewport(0,0, Renderer::Core::windowSize.x,Renderer::Core::windowSize.y);
-          end_shadows();
         } //Shadow Pass
 
         Renderer::PostProcess::start();
@@ -294,7 +359,7 @@ int main(int argc, char *argv[]) {
 
         Renderer::PostProcess::finish(Engine::Core::scene.camera.get(), Engine::Core::sceneTime);
 
-        { //Draw Lights
+        if(Engine::Core::showGizmos) { //Draw Lights
           GLint polygonMode[2];
           glGetIntegerv(GL_POLYGON_MODE, polygonMode);
           glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);

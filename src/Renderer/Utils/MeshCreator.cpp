@@ -55,8 +55,21 @@ Mesh MeshCreator::Cube(CreateParams _params) {
     0,3,7, 0,7,4, //-y
     1,5,6, 1,6,2, //+y
 
-    0,4,5, 0,5,1, //-x
-    2,6,7, 2,7,3, //+x
+    4,5,1, 4,1,0, //-x
+    3,2,6, 3,6,7, //+x
+  };
+  std::vector<glm::vec2> uvs = {
+    {0,1}, {0,0}, {1,0}, {1,1}
+  };
+  std::vector<Mesh::Index> uvIndices = {
+    0,1,2, 0,2,3, //+z
+    0,1,2, 0,2,3, //-z
+
+    0,1,2,0,2,3, //-y
+    0,1,2,0,2,3, //+y
+
+    0,1,2,0,2,3, //-x
+    0,1,2,0,2,3, //+x
   };
 
   std::vector<Mesh::Vertex> newVerts;
@@ -65,11 +78,8 @@ Mesh MeshCreator::Cube(CreateParams _params) {
     { 0,-1, 0}, { 0, 1, 0},
     {-1, 0, 0}, { 1, 0, 0}
   };
-  const std::vector<glm::vec2> vertUVs = {
-    {0,0}, {0,1}, {1,1}, {0,0}, {1,1}, {1,0}
-  };
   for(int i = 0; i < indices.size(); i++) {
-    newVerts.push_back(Mesh::Vertex{verts[indices[i]], {1,1,1,1}, vertUVs[i % 6], faceNormals[i / 6]});
+    newVerts.push_back(Mesh::Vertex{verts[indices[i]], {1,1,1,1}, uvs[uvIndices[i]], faceNormals[i / 6]});
   }
 
   for(int i = 0; i < indices.size(); i++) indices[i] = i;

@@ -17,6 +17,7 @@ namespace Engine {
     static int speed; //percentage (0 - 100)
 
     static bool wireframeMode;
+    static bool showGizmos;
     static bool doPost;
     static bool normalView;
     static bool uvView;

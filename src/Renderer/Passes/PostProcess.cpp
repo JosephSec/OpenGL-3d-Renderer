@@ -1,4 +1,4 @@
-#include <Renderer/Core/PostProcess.hpp>
+#include <Renderer/Passes/PostProcess.hpp>
 using namespace Renderer;
 
 #include <Renderer/Core.hpp>

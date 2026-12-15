@@ -1,7 +1,7 @@
 #include <Renderer/Core.hpp>
 using namespace Renderer;
 
-#include <Renderer/Core/PostProcess.hpp>
+#include <Renderer/Passes/PostProcess.hpp>
 #include <Renderer/Core/Skybox.hpp>
 
 #include <Renderer/Hardware/GPU.hpp>

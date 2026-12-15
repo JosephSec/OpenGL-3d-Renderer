@@ -7,7 +7,7 @@ using namespace Engine;
 void GameObject::draw() const {
   if(m_meshRenderer.getMesh() == nullptr || m_meshRenderer.getShader() == nullptr) return;
 
-  m_meshRenderer.setTransform(transform);
+  // m_meshRenderer.setTransform(transform);
   m_meshRenderer.draw();
 }
 

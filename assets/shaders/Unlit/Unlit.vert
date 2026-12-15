@@ -17,23 +17,12 @@ uniform mat4 uModel;
 uniform bool uInstanced;
 
 
-uniform mat4 uLightSpace;
-
-out VS_OUT {
-  vec4 fragPosLightSpace;
-} vs_out;
-
-
 void main() {
   vColor = aColor;
   vUV = aUV;
 
-  mat4 model = uInstanced? aModel : uModel;
+  const mat4 model = uInstanced? aModel : uModel;
   vNormal = normalize(transpose(inverse(mat3(model))) * aNormal);
 
-  const vec4 fragPos = model * vec4(aPosition, 1);
-
-  vs_out.fragPosLightSpace = uLightSpace * fragPos;
-
-  gl_Position = uProj * uView * fragPos;
+  gl_Position = uProj * uView * model * vec4(aPosition, 1);
 }

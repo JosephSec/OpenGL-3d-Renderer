@@ -41,6 +41,8 @@ float CalculateShadow(Light light) {
   vec3 lightDir = normalize(light.position - vPosition);
   float bias = max(SHADOW_BIAS * (1.0 - dot(normalize(vNormal), lightDir)), SHADOW_BIAS * 0.1);
 
+  if(currentDepth - bias > light.radius) return 0;
+
   float shadow = 0.0;
   int samples = 20;
 
@@ -77,7 +79,7 @@ vec3 CalculateLighting() {
   return (texture(uAlbedoTex, vUV) * vColor).rgb * (pointLightSum + uAmbientLighting);
 }
 void main() {
-  outColor  = vec4(CalculateLighting(), 1);
+  outColor  = vec4(vColor.rgb * CalculateLighting(), 1);
   outNormal = vec4(normalize(vNormal), 1);
   outUV     = vec4(vUV, 0, 1);
 }

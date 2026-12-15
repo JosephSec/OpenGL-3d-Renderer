@@ -22,7 +22,7 @@ void main() {
   vColor = aColor;
   vUV = aUV;
 
-  mat4 model = uInstanced? aModel : uModel;
+  const mat4 model = uInstanced? aModel : uModel;
   vNormal = normalize(transpose(inverse(mat3(model))) * aNormal);
 
   const vec4 fragPos = model * vec4(aPosition, 1);

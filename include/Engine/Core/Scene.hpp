@@ -13,11 +13,14 @@
 namespace Engine {  
   class GameObject {
   public:
-    Renderer::Transform transform;
-
     void draw() const;
-
+    void setTransform(const Renderer::Transform &_transform) {
+      m_transform = _transform;
+      m_meshRenderer.setTransform(_transform);
+    }
+  
   // private:
+    Renderer::Transform m_transform;
     mutable Renderer::MeshRenderer m_meshRenderer;
   };
 

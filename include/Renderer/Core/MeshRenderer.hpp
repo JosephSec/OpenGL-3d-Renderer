@@ -89,6 +89,10 @@ namespace Renderer {
     inline void setDrawMode(GLenum _mode) noexcept {
       m_drawMode = _mode;
     }
+
+    inline bool isInstanced() const noexcept {
+      return m_transforms.size() > 1;
+    }
     
 
     ///@brief replaces all existing transform instances with _transform

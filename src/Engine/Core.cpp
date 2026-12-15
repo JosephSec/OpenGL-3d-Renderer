@@ -4,7 +4,7 @@ using namespace Engine;
 #include <System.hpp>
 
 #include <Renderer/Core.hpp>
-#include <Renderer/Core/PostProcess.hpp>
+#include <Renderer/Passes/PostProcess.hpp>
 #include <Renderer/Utils/MeshCreator.hpp>
 #include <GL/glew.h>
 
@@ -19,6 +19,7 @@ bool  Core::paused    = false;
 int   Core::speed     = 100;
 
 bool Core::wireframeMode = false;
+bool Core::showGizmos    = true;
 bool Core::doPost        = false;
 bool Core::normalView    = false;
 bool Core::uvView        = false;
@@ -64,12 +65,13 @@ void Core::InitUI() {
   // Each entry is {label, bool* target}. Add or remove rows here; layout
   // recalculates automatically.
   const std::vector<std::pair<std::string, bool*>> toggleRows = {
-    { "Wireframe",    &Engine::Core::wireframeMode },
-    { "Post Process", &Engine::Core::doPost        },
-    { "Paused",       &paused        },
-    { "Normal View",  &Engine::Core::normalView    },
-    { "UV View",      &Engine::Core::uvView        },
-    { "Depth View",   &Engine::Core::depthView     },
+    { "Wireframe",    &wireframeMode },
+    { "Post Process", &doPost        },
+    { "Show Gizmos",  &showGizmos    },
+    { "Paused",       &paused                      },
+    { "Normal View",  &normalView    },
+    { "UV View",      &uvView        },
+    { "Depth View",   &depthView     },
   };
 
   const float CONTROLS_START = 26.f;
