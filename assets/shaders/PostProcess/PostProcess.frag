@@ -13,10 +13,6 @@ uniform sampler2D uNormal;
 uniform sampler2D uUV;
 uniform sampler2D uDepth;
 
-
-// =====================================================================
-//  UNIFORMS
-// =====================================================================
 uniform vec2 uViewSize;
 uniform float uTime;
 
@@ -154,7 +150,7 @@ vec4 getColor() {
       return vec4(texture(uDepth, vUV).r, 0,0,1.0);
     case 0:  //Default
       return uDoPost? getProcessedColor() : vec4(texture(uColor, vUV).rgb, 1);
-    case 1:  //Normal
+    case 1:  //Normal 
       return vec4(texture(uNormal, vUV).rgb, 1.0);
     case 2:  //UV
       return vec4(texture(uUV, vUV).rgb, 1.0);

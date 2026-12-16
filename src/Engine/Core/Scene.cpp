@@ -31,6 +31,7 @@ void Scene::update() {
   for(const auto &shader : m_lighting_shaders) {
     shader->use();
 
+    shader->setUniform("uViewPos", camera->transform.position);
     shader->setUniform("uAmbientLighting", ambientLighting);
 
     for(int i = 0; i < lights.size(); i++) {

@@ -28,7 +28,7 @@
 #include <iostream>
 
 
-static constexpr int SHADOW_RES = 400;
+static constexpr int SHADOW_RES = 1024;
 static GLuint fbo;
 static std::shared_ptr<Renderer::Shader> shadowShader;
 static std::vector<Renderer::Cubemap> shadowMap;
@@ -164,6 +164,7 @@ int main(int argc, char *argv[]) {
     // scene.gameObjects.push_back(testObj);
 
 
+    scene.ambientLighting = {.1,.1,.1};
     scene.lights = {
       Renderer::Light{{0,0,0}, {1,0,0,1}, 10.0f},
       Renderer::Light{{0,0,0}, {1,1,0,1}, 10.0f},
@@ -176,10 +177,7 @@ int main(int argc, char *argv[]) {
 
       Renderer::Light{{0,0,0}, {1,1,1,1}, 10.0f},
     };
-    for(Renderer::Light &light : scene.lights) {
-      light.color.a = .75f;
-    }
-    scene.ambientLighting = {.1,.1,.1};
+    for(Renderer::Light &light : scene.lights) light.color.a = .75f;
   } //Init Scene
 
 
@@ -276,9 +274,6 @@ int main(int argc, char *argv[]) {
         Engine::Core::scene.gameObjects[1].m_meshRenderer.setTransforms(instances);
 
         Engine::Core::scene.update();
-
-        Engine::Core::scene.GetShader("Lit")->use();
-        Engine::Core::scene.GetShader("Lit")->setUniform("uViewPos", Engine::Core::scene.camera->transform.position);
       } //Lighting
     } //Update
     { //Render
@@ -344,7 +339,7 @@ int main(int argc, char *argv[]) {
             shadowMap[i].bindUnit(shadowMapUnit);
 
             shader->use();
-            shader->setUniform("uLights[" + std::to_string(i) + "].shadowMap", shadowMapUnit);
+            shader->setUniform("uShadowMaps[" + std::to_string(i) + "]", shadowMapUnit);
           }
 
           glViewport(0,0, Renderer::Core::windowSize.x,Renderer::Core::windowSize.y);

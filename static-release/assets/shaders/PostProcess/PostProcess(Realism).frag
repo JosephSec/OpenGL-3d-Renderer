@@ -2,7 +2,7 @@
 
 // =====================================================================
 //  Photoreal post-processing (single pass)
-//  GTAO + screen-space GI + glossy SSR + physical DoF + height fog
+//  GTAO + screen-space GI + glossy SSR + physical DoF
 //  + bloom + lens/film (CA, cos^4 vignette, grain) + ACES
 //
 //  Assumes a standard OpenGL perspective projection (depth range -1..1,
@@ -12,10 +12,17 @@
 
 in vec2 vUV;
 
-uniform vec2      uViewSize;
+layout (location = 0) out vec4 outColor;
+
+
 uniform sampler2D uColor;
+uniform sampler2D uNormal;
+uniform sampler2D uUV;
 uniform sampler2D uDepth;
-uniform float     uTime;
+
+uniform vec2 uViewSize;
+uniform float uTime;
+
 uniform mat4      uView;
 uniform mat4      uProj;
 uniform vec3      uCameraWorldPos;
@@ -25,67 +32,76 @@ out vec4 fragColor;
 // =====================================================================
 //  SETTINGS
 // =====================================================================
-#define QUALITY 2   // 0 = fast, 1 = high, 2 = ultra
+#define QUALITY 3   // 0 = fast, 1 = low, 2 = high, 3 = ultra
 
+// What the per-tier sample counts below control (the names are the same in every tier):
+//   AO_SLICES  - How many screen directions the ambient occlusion sweeps, where more gives smoother AO.
+//   AO_STEPS   - How many depth samples are taken along each AO direction, where more gives more accurate contact shadows.
+//   SSR_RAYS   - How many reflection rays each pixel traces, where more gives less noisy reflections (0 turns reflections off).
+//   SSR_STEPS  - How many steps each reflection ray takes across the screen, where more catches thinner objects.
+//   GI_RAYS    - How many bounce-light rays each pixel traces, where more gives less noisy colour bleeding (0 turns GI off).
+//   DOF_TAPS   - How many blur samples each pixel takes for depth of field, where more gives smoother blur and bokeh.
+//   BLOOM_TAPS - How many samples each of the three bloom rings takes, where more gives a smoother glow.
 #if QUALITY == 0
-  const int AO_SLICES = 3, AO_STEPS = 8,  SSR_RAYS = 1, SSR_STEPS = 48, GI_RAYS = 0, DOF_TAPS = 32, BLOOM_TAPS = 12;
+  const int AO_SLICES = 2, AO_STEPS = 4,  SSR_RAYS = 0, SSR_STEPS = 16, GI_RAYS = 0, DOF_TAPS = 12, BLOOM_TAPS = 4;
 #elif QUALITY == 1
-  const int AO_SLICES = 5, AO_STEPS = 12, SSR_RAYS = 2, SSR_STEPS = 64, GI_RAYS = 1, DOF_TAPS = 48, BLOOM_TAPS = 16;
+  const int AO_SLICES = 3, AO_STEPS = 6,  SSR_RAYS = 1, SSR_STEPS = 32, GI_RAYS = 1, DOF_TAPS = 24, BLOOM_TAPS = 8;
+#elif QUALITY == 2
+  const int AO_SLICES = 5, AO_STEPS = 12, SSR_RAYS = 2, SSR_STEPS = 64, GI_RAYS = 2, DOF_TAPS = 48, BLOOM_TAPS = 16;
 #else
-  const int AO_SLICES = 8, AO_STEPS = 16, SSR_RAYS = 4, SSR_STEPS = 96, GI_RAYS = 2, DOF_TAPS = 80, BLOOM_TAPS = 24;
+  const int AO_SLICES = 10, AO_STEPS = 24, SSR_RAYS = 4, SSR_STEPS = 128, GI_RAYS = 4, DOF_TAPS = 96, BLOOM_TAPS = 32;
 #endif
 
 // ---- colour pipeline ----
-const bool  SCENE_IS_LINEAR = false;  // true if your lit shader writes LINEAR light (no gamma applied)
-const bool  SCENE_IS_HDR    = false;  // true if m_color is GL_RGBA16F (values may exceed 1.0)
-const float LDR_HDR_BOOST   = 2.0;    // fakes highlight headroom when the target is 8-bit
-const float EXPOSURE        = 1.0;
-const bool  ANIMATE_NOISE   = false;  // true = per-frame noise (use only if you add temporal accumulation)
+const bool  SCENE_IS_LINEAR = false;  // Set true if your lit shader already writes linear light, so this shader skips its sRGB-to-linear conversion.
+const bool  SCENE_IS_HDR    = false;  // Set true if the colour target is a float format (GL_RGBA16F) whose values can exceed 1.0, which disables the highlight boost.
+const float LDR_HDR_BOOST   = 1.6;    // Brightens near-white pixels of an 8-bit target to fake HDR headroom, which strengthens bloom and reflected highlights.
+const float EXPOSURE        = 1.0;    // Multiplies overall image brightness before tonemapping, where values above 1 are brighter.
+const bool  ANIMATE_NOISE   = false;  // Makes the sampling noise change every frame, which only looks good with temporal accumulation and otherwise flickers.
 
 // ---- ambient occlusion (GTAO) ----
-const float AO_RADIUS       = 1.2;    // view-space units
-const float AO_MAX_PIXELS   = 300.0;  // screen-space radius cap; the radius shrinks instead of undersampling
-const float AO_FALLOFF      = 0.6;    // fraction of the radius used to fade out occluders
-const float AO_POWER        = 1.6;
+const float AO_RADIUS       = 1.0;    // How far (in view-space units) a nearby object can be and still darken a surface.
+const float AO_MAX_PIXELS   = 200.0;  // Caps the AO search radius in screen pixels so close surfaces shrink the radius instead of undersampling.
+const float AO_FALLOFF      = 0.6;    // The fraction of the AO radius over which occluders fade out, which avoids hard halos at the edge of the radius.
+const float AO_POWER        = 1.4;    // The contrast of the AO, where higher values make occluded areas darker.
 
 // ---- reflections ----
-const float SSR_F0          = 0.05;   // base reflectivity of non-metals
-const float SSR_ROUGHNESS   = 0.12;   // perceptual roughness (no material buffer, so global)
-const float SSR_MAX_DIST    = 40.0;
-const float SSR_THICKNESS   = 0.35;
-const vec3  ENV_COLOR       = vec3(0.03, 0.035, 0.04);   // what rays that leave the screen "see"
+const float SSR_F0          = 0.25;   // How reflective surfaces are when viewed head-on (real non-metals are about 0.04, higher looks wetter and glossier).
+const float SSR_ROUGHNESS   = 0.30;   // How blurry reflections are (0 = mirror, 1 = very diffuse), global because there is no material buffer, and lower values are much less noisy.
+const float SSR_MAX_DIST    = 40.0;   // The farthest a reflection ray travels, in view-space units.
+const float SSR_THICKNESS   = 0.2;    // How thick the depth buffer assumes surfaces are, so rays do not slip behind thin objects or stick to the wrong ones.
+const float SSR_MAX_RADIANCE = 2.0;   // Caps how bright a reflected pixel can be, which stops tiny bright lights from showing up as speckles across reflective surfaces.
+const vec3  ENV_COLOR       = vec3(0.05, 0.06, 0.08);   // The colour a reflection ray sees when it leaves the screen or hits nothing.
 
 // ---- screen-space GI (one diffuse bounce) ----
-const float GI_STRENGTH     = 0.6;
-const float GI_MAX_DIST     = 4.0;
-const int   GI_STEPS        = 24;
-const float GI_THICKNESS    = 0.5;
+const float GI_STRENGTH     = 0.45;   // How strongly light bounced from nearby surfaces tints a pixel.
+const float GI_MAX_DIST     = 4.0;    // How far (in view-space units) a GI ray searches for a surface to bounce light from.
+const int   GI_STEPS        = 16;     // How many steps each GI ray takes, where more finds more bounce but costs more.
+const float GI_THICKNESS    = 0.4;    // How thick the depth buffer assumes surfaces are for GI rays, the diffuse counterpart of SSR_THICKNESS.
+const float GI_MAX_RADIANCE = 1.5;    // Caps how bright a bounced pixel can be, which removes bright speckles around strong lights.
 
 // ---- depth of field (thin-lens model, units = metres) ----
-const bool  AUTOFOCUS       = true;   // focus on whatever is at screen centre
-const float FOCUS_DISTANCE  = 4.0;    // used when AUTOFOCUS = false
-const float FOCAL_MM        = 35.0;
-const float F_STOP          = 2.0;    // lower = shallower depth of field
-const float SENSOR_MM       = 24.0;   // sensor height
-const float DOF_MAX_PX      = 28.0;   // max blur radius in pixels
+const bool  AUTOFOCUS       = true;   // When true the focus distance follows whatever is at the centre of the screen.
+const float FOCUS_DISTANCE  = 4.0;    // The distance in metres that is in focus when AUTOFOCUS is false.
+const float FOCAL_MM        = 35.0;   // The lens focal length in millimetres, where longer lenses give a shallower depth of field.
+const float F_STOP          = 2.8;    // The lens aperture, where lower numbers give more blur.
+const float SENSOR_MM       = 24.0;   // The sensor height in millimetres, which converts physical blur into pixels (a larger sensor gives more blur).
+const float DOF_MAX_PX      = 16.0;   // The largest blur radius in pixels, which also limits how far blurry foreground objects can bleed over others.
+const float DOF_BOKEH_BOOST = 2.0;    // How much extra weight bright highlights get when blurred into bokeh discs (0 = plain blur, higher = punchier but noisier discs).
 
 // ---- bloom ----
-const float BLOOM_AMOUNT    = 0.18;
-const float BLOOM_THRESH    = 1.0;
-const float BLOOM_KNEE      = 0.5;
-
-// ---- fog (exponential height fog, world units) ----
-const vec3  FOG_COLOR           = vec3(0.50, 0.58, 0.70);   // sRGB
-const float FOG_DENSITY         = 0.012;
-const float FOG_HEIGHT_FALLOFF  = 0.18;
-const float FOG_BASE_HEIGHT     = -5.0;
+const float BLOOM_AMOUNT    = 0.14;   // The overall strength of the glow added around bright areas.
+const float BLOOM_THRESH    = 0.9;    // How bright a pixel must be before it contributes any glow.
+const float BLOOM_KNEE      = 0.5;    // How soft the threshold edge is, where higher values fade the glow in more gradually.
+const float BLOOM_MAX       = 2.0;    // Caps how bright any single bloom sample can be, which stops tiny very bright pixels from creating speckled halos.
+const vec3  BLOOM_RADII     = vec3(0.004, 0.016, 0.040);   // The radii of the small, medium and large glow rings as fractions of screen height.
 
 // ---- lens / film / grade ----
-const float CA_AMOUNT       = 0.004;
-const float VIGNETTE        = 0.45;
-const float GRAIN           = 0.03;
-const float SATURATION      = 1.06;
-const float CONTRAST        = 0.25;
+const float CA_AMOUNT       = 0.0015;  // How far the red and blue channels shift apart toward the screen edges (chromatic aberration).
+const float VIGNETTE        = 0.3;     // How much the corners of the image darken, where 0 is off.
+const float GRAIN           = 0.02;    // The strength of the animated film grain.
+const float SATURATION      = 1.05;    // The colour intensity of the final image, where 1.0 is unchanged and 0.0 is greyscale.
+const float CONTRAST        = 0.15;    // How strongly an S-curve is applied to the final image, where 0 is off.
 
 // =====================================================================
 //  CONSTANTS / GLOBALS
@@ -104,6 +120,8 @@ uint  gFrame;
 // =====================================================================
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float max3(vec3 c) { return max(c.r, max(c.g, c.b)); }
+
+vec3 clampRadiance(vec3 c, float m) { return c * min(1.0, m / max(max3(c), 1e-4)); }
 
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
@@ -125,7 +143,6 @@ vec3 linearToSrgb(vec3 c) {
   return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
 }
 
-// Scene colour in linear HDR-ish space
 vec3 sceneColor(vec2 uv) {
   vec3 c = texture(uColor, uv).rgb;
   if(!SCENE_IS_LINEAR) c = srgbToLinear(c);
@@ -180,24 +197,53 @@ vec3 viewPosPx(ivec2 p, float d) {
   return vec3((ndc + vec2(uProj[2][0], uProj[2][1])) * (-z) / vec2(uProj[0][0], uProj[1][1]), z);
 }
 
-// Normal from the best-fitting one-sided neighbours. Hardware depth is affine in
-// screen space on planes, so extrapolating it predicts which side lies on the
-// same surface. Clean at silhouettes and on close, shallow-angle surfaces.
+// Normal from the best-fitting one-sided neighbours. Uses linearised
+// view-space Z rather than raw NDC depth: NDC depth is distributed as 1/z,
+// so at grazing angles on thin geometry the NDC prediction error is dominated
+// by depth nonlinearity rather than surface continuity, causing the wrong
+// neighbour to be chosen and producing a wildly incorrect normal.
 vec3 reconstructNormal(ivec2 p, float d0, vec3 P) {
   float l1 = depthAt(p + ivec2(-1, 0)), l2 = depthAt(p + ivec2(-2, 0));
   float r1 = depthAt(p + ivec2( 1, 0)), r2 = depthAt(p + ivec2( 2, 0));
   float b1 = depthAt(p + ivec2(0, -1)), b2 = depthAt(p + ivec2(0, -2));
   float t1 = depthAt(p + ivec2(0,  1)), t2 = depthAt(p + ivec2(0,  2));
 
-  bool useL = abs((2.0 * l1 - l2) - d0) < abs((2.0 * r1 - r2) - d0);
-  bool useB = abs((2.0 * b1 - b2) - d0) < abs((2.0 * t1 - t2) - d0);
+  float z0  = P.z;
+  float zl1 = viewZ(l1), zl2 = viewZ(l2);
+  float zr1 = viewZ(r1), zr2 = viewZ(r2);
+  float zb1 = viewZ(b1), zb2 = viewZ(b2);
+  float zt1 = viewZ(t1), zt2 = viewZ(t2);
+
+  bool useL = abs((2.0 * zl1 - zl2) - z0) < abs((2.0 * zr1 - zr2) - z0);
+  bool useB = abs((2.0 * zb1 - zb2) - z0) < abs((2.0 * zt1 - zt2) - z0);
 
   vec3 PH = useL ? viewPosPx(p + ivec2(-1, 0), l1) : viewPosPx(p + ivec2(1, 0), r1);
   vec3 PV = useB ? viewPosPx(p + ivec2(0, -1), b1) : viewPosPx(p + ivec2(0, 1), t1);
 
-  vec3 dx = useL ? P - PH : PH - P;   // always points to +x
-  vec3 dy = useB ? P - PV : PV - P;   // always points to +y
-  return normalize(cross(dx, dy));    // faces the camera
+  vec3 dx = useL ? P - PH : PH - P;
+  vec3 dy = useB ? P - PV : PV - P;
+  return normalize(cross(dx, dy));
+}
+
+// Sample the normal buffer and bring it into view-space.
+//
+// Your geometry shaders (Lit, Grass, Unlit) write world-space normals into
+// the buffer. This function rotates them into view-space with mat3(uView) so
+// they align with the view-space positions used in GTAO/SSR/GI. If you later
+// change the geometry shaders to write view-space normals directly (multiply
+// vNormal by mat3(uView) before writing outNormal), remove the mat3(uView)
+// multiply here and just normalise the raw sample.
+//
+// Falls back to depth-reconstructed view-space normals for pixels whose
+// buffer reads as zero (sky, transparent pass, geometry that doesn't write
+// to attachment 1).
+vec3 sampleNormal(vec2 uv, ivec2 ip, float d0, vec3 P) {
+  vec3 raw = texture(uNormal, uv).xyz;
+  if(dot(raw, raw) > 0.01) {
+    // World-space normal from G-buffer → rotate to view-space.
+    return normalize(mat3(uView) * raw);
+  }
+  return reconstructNormal(ip, d0, P);
 }
 
 // =====================================================================
@@ -283,8 +329,6 @@ float gtao(vec2 fragPx, vec3 P, vec3 N, float noiseSlice, float noiseStep) {
 
 // =====================================================================
 //  SCREEN-SPACE RAY TRACE
-//  Marches in pixel space along the projected ray (perspective-correct z),
-//  step size grows with distance, binary refinement on hit.
 // =====================================================================
 bool traceRay(vec3 org, vec3 dir, float maxDist, int maxSteps, float jitter, float thickness,
               out ivec2 hitPx, out float hitDist)
@@ -292,9 +336,9 @@ bool traceRay(vec3 org, vec3 dir, float maxDist, int maxSteps, float jitter, flo
   hitPx = ivec2(0);
   hitDist = 0.0;
 
-  float nearZ = -uProj[3][2] / (-1.0 + uProj[2][2]);   // = -near
+  float nearZ = -uProj[3][2] / (-1.0 + uProj[2][2]);
   float len = maxDist;
-  if(org.z + dir.z * len > nearZ) len = (nearZ - org.z) / max(dir.z, 1e-6);   // clip to near plane
+  if(org.z + dir.z * len > nearZ) len = (nearZ - org.z) / max(dir.z, 1e-6);
   if(len <= 0.0) return false;
 
   vec3 endV = org + dir * len;
@@ -326,8 +370,8 @@ bool traceRay(vec3 org, vec3 dir, float maxDist, int maxSteps, float jitter, flo
     float d = depthAt(ivec2(px));
     if(d < 1.0) {
       float sceneZ = viewZ(d);
-      float diff   = sceneZ - rayZ;                       // > 0: ray is behind the surface
-      float thick  = thickness + abs(prevZ - rayZ);       // allow for large far-away steps
+      float diff   = sceneZ - rayZ;
+      float thick  = thickness + abs(prevZ - rayZ);
       if(diff > 0.002 * -rayZ && diff < thick) {
         float lo = prevTravel, hi = traveled;
         for(int k = 0; k < 8; k++) {
@@ -352,9 +396,9 @@ bool traceRay(vec3 org, vec3 dir, float maxDist, int maxSteps, float jitter, flo
 //  DEPTH OF FIELD
 // =====================================================================
 float cocRadiusPx(float dist, float focus) {
-  float s1 = max(focus * 1000.0, FOCAL_MM * 1.1);   // mm
+  float s1 = max(focus * 1000.0, FOCAL_MM * 1.1);
   float s2 = max(dist * 1000.0, 10.0);
-  float c  = (FOCAL_MM * FOCAL_MM) / (F_STOP * (s1 - FOCAL_MM)) * abs(s2 - s1) / s2;   // mm on sensor
+  float c  = (FOCAL_MM * FOCAL_MM) / (F_STOP * (s1 - FOCAL_MM)) * abs(s2 - s1) / s2;
   return 0.5 * c / SENSOR_MM * float(gSize.y);
 }
 
@@ -370,8 +414,6 @@ float focusDistance() {
   return cnt > 0.0 ? sum / cnt : 20.0;
 }
 
-// Scatter-as-gather. Even taps sample the pixel's own blur disc, odd taps reach
-// out to catch blurry foreground objects bleeding over this pixel.
 vec3 dofGather(vec2 uv, float centerCoc, float centerDepth, float focus, float rot) {
   vec3 sum = sceneColor(uv);
   float wsum = 1.0;
@@ -386,12 +428,12 @@ vec3 dofGather(vec2 uv, float centerCoc, float centerDepth, float focus, float r
     vec2 tuv = uv + vec2(cos(a), sin(a)) * r / vec2(gSize);
     float td = -viewZ(depthAt(ivec2(tuv * vec2(gSize))));
     float tc = cocRadiusPx(td, focus);
-    if(td > centerDepth) tc = min(tc, max(centerCoc, 0.5) * 2.0);   // background must not bleed over foreground
+    if(td > centerDepth) tc = min(tc, max(centerCoc, 0.5) * 2.0);
 
     float w = smoothstep(r - 0.5, r + 0.5, tc) * smoothstep(0.4, 1.0, tc);
     if(w > 0.0) {
       vec3 c = sceneColor(tuv);
-      float bw = 1.0 + 4.0 * smoothstep(1.0, 4.0, luma(c));   // bright highlights form bokeh discs
+      float bw = 1.0 + DOF_BOKEH_BOOST * smoothstep(1.0, 4.0, luma(c));
       sum  += c * (w * bw);
       wsum += w * bw;
     }
@@ -418,25 +460,10 @@ vec3 bloomRing(float radiusPx, float rot) {
     float a = float(i) * GOLDEN_ANGLE + rot * TAU;
     vec2 uv = vUV + vec2(cos(a), sin(a)) * (radiusPx * sqrt(t)) / vec2(gSize);
     float w = exp(-2.5 * t);
-    sum  += brightPass(sceneColor(uv)) * w;
+    sum  += clampRadiance(brightPass(sceneColor(uv)), BLOOM_MAX) * w;
     wsum += w;
   }
   return sum / wsum;
-}
-
-// =====================================================================
-//  FOG
-// =====================================================================
-vec3 applyFog(vec3 c, float dist, vec3 rayW) {
-  float b    = FOG_HEIGHT_FALLOFF;
-  float camH = uCameraWorldPos.y - FOG_BASE_HEIGHT;
-  float base = FOG_DENSITY * exp(clamp(-b * camH, -60.0, 60.0));
-  float k    = b * rayW.y;
-  float tau;
-  if(abs(k * dist) > 1e-3) tau = base * (1.0 - exp(clamp(-k * dist, -60.0, 60.0))) / k;
-  else                     tau = base * dist;
-  float T = exp(-max(tau, 0.0));
-  return mix(srgbToLinear(FOG_COLOR), c, T);
 }
 
 // =====================================================================
@@ -476,31 +503,45 @@ void main() {
   float viewDepth = -P.z;
 
   // ---------- depth of field on the raw scene ----------
-  float focus = focusDistance();
-  float coc   = cocRadiusPx(viewDepth, focus);
-  vec3  col   = dofGather(vUV, coc, viewDepth, focus, rnd(8u));
-  float sharp = 1.0 - smoothstep(1.0, 6.0, coc);   // fade surface effects where the image is blurred
+  float focus  = focusDistance();
+  float coc    = cocRadiusPx(viewDepth, focus);
+  float dofRot = ign(fragPx + vec2(13.0, 7.0) + 5.588238 * frame);
+  vec3  col    = dofGather(vUV, coc, viewDepth, focus, dofRot);
+  float sharp  = 1.0 - smoothstep(1.0, 6.0, coc);
 
   vec3 base = sceneColor(vUV);
 
   if(!sky) {
-    vec3  N   = reconstructNormal(ip, d0, P);
+    // Sample the normal buffer and convert from world-space to view-space.
+    // Falls back to depth-reconstructed normals for sky/transparent pixels.
+    vec3  N   = sampleNormal(vUV, ip, d0, P);
     vec3  V   = normalize(-P);
-    float NoV = clamp(dot(N, V), 0.001, 1.0);
+    // Ensure normal faces the camera. This handles back-faces and cases where
+    // the normal buffer has been written without regard for face orientation.
+    // It also eliminates the greying-out artefact seen on geometry above the
+    // camera: when N.z flips sign the dot(N,V) went negative, causing GTAO and
+    // the multiBounce polynomial to produce NaN or zero, which propagated as
+    // grey. Clamping NoV below at 0.001 and flipping N to always face V fixes both.
+    if(dot(N, V) < 0.0) N = -N;
+    float NoV = max(dot(N, V), 0.001);
 
-    vec3  chroma = base / max(max3(base), 1e-3);
-    vec3  albedo = chroma * 0.6;                         // chroma-only albedo estimate
+    // Neutral-grey albedo avoids channel-zeroing on pure-colour geometry in the
+    // multiBounce polynomial. Using luma keeps the AO tonally correct without
+    // pulling it toward the base colour, which would create false colour shifts.
+    vec3  albedo    = vec3(max(luma(base), 1e-3) * 0.6);
     float directness = smoothstep(0.25, 2.0, luma(base));
-    vec3  rayOrg = P + N * (0.003 * viewDepth + 0.005);  // bias off the surface
+    vec3  rayOrg   = P + N * (0.003 * viewDepth + 0.005);
 
     // ---------- ambient occlusion ----------
     float vis = gtao(fragPx, P, N, ign(fragPx + 5.588238 * frame), rnd(1u));
     vis = pow(vis, AO_POWER);
     vis = mix(1.0, vis, sharp);
     vec3 aoTerm = multiBounce(vis, albedo);
-    col *= mix(aoTerm, vec3(1.0), 0.4 * directness);    // lit surfaces rely less on ambient occlusion
+    col *= mix(aoTerm, vec3(1.0), 0.4 * directness);
 
     // ---------- one-bounce screen-space GI ----------
+    // Uses the accurate normal from the buffer for the cosine-hemisphere
+    // direction sampling, giving better GI directionality on curved surfaces.
     if(GI_RAYS > 0) {
       vec3 gi = vec3(0.0);
       float ga = rnd(5u), gb = rnd(6u), gj = rnd(7u);
@@ -511,14 +552,16 @@ void main() {
         if(traceRay(rayOrg, L, GI_MAX_DIST, GI_STEPS, fract(gj + float(r) * 0.618034), GI_THICKNESS, hp, hd)) {
           vec2 huv = (vec2(hp) + 0.5) / vec2(gSize);
           float w = edgeFade(huv) * (1.0 - smoothstep(0.5 * GI_MAX_DIST, GI_MAX_DIST, hd));
-          gi += min(sceneColor(huv), vec3(3.0)) * w;
+          gi += clampRadiance(sceneColor(huv), GI_MAX_RADIANCE) * w;
         }
       }
-      col += gi / float(GI_RAYS) * albedo * GI_STRENGTH * sharp;
+      col += gi / float(max(GI_RAYS, 1)) * albedo * GI_STRENGTH * sharp;
     }
 
     // ---------- glossy screen-space reflections ----------
-    {
+    // The GGX microfacet lobe is oriented with the accurate buffer normal,
+    // giving sharper, correctly-angled reflections on smooth surfaces.
+    if(SSR_RAYS > 0) {
       float alpha = SSR_ROUGHNESS * SSR_ROUGHNESS;
       float sa = rnd(3u), sb = rnd(4u), sj = rnd(2u);
       vec3 refl = vec3(0.0);
@@ -532,7 +575,7 @@ void main() {
         if(traceRay(rayOrg, R, SSR_MAX_DIST, SSR_STEPS, fract(sj + float(r) * 0.618034), SSR_THICKNESS, hp, hd)) {
           vec2 huv = (vec2(hp) + 0.5) / vec2(gSize);
           float w = edgeFade(huv) * (1.0 - clamp(hd / SSR_MAX_DIST, 0.0, 1.0));
-          refl += mix(ENV_COLOR, min(sceneColor(huv), vec3(4.0)), w);
+          refl += mix(ENV_COLOR, clampRadiance(sceneColor(huv), SSR_MAX_RADIANCE), w);
         } else {
           refl += ENV_COLOR;
         }
@@ -543,25 +586,21 @@ void main() {
       float specOcc = clamp(pow(NoV + vis, exp2(-16.0 * SSR_ROUGHNESS * SSR_ROUGHNESS - 1.0)) - 1.0 + vis, 0.0, 1.0);
       col = mix(col, refl, clamp(fres * specOcc * sharp, 0.0, 1.0));
     }
-
-    // ---------- fog ----------
-    vec3 rayW = transpose(mat3(uView)) * normalize(P);
-    col = applyFog(col, length(P), rayW);
   }
 
-  if(any(isnan(col)) || any(isinf(col))) col = base;   // never let a NaN poison the bloom/grade
+  if(any(isnan(col)) || any(isinf(col))) col = base;
 
   // ---------- bloom (3 scales) ----------
   {
-    float rot = rnd(9u);
+    float rot = ign(fragPx + vec2(29.0, 3.0) + 5.588238 * frame);
     float H = float(gSize.y);
-    vec3 bloom = 0.50 * bloomRing(0.004 * H, rot)
-               + 0.30 * bloomRing(0.016 * H, rot + 0.37)
-               + 0.20 * bloomRing(0.060 * H, rot + 0.71);
+    vec3 bloom = 0.50 * bloomRing(BLOOM_RADII.x * H, rot)
+               + 0.30 * bloomRing(BLOOM_RADII.y * H, rot + 0.37)
+               + 0.20 * bloomRing(BLOOM_RADII.z * H, rot + 0.71);
     col += bloom * BLOOM_AMOUNT;
   }
 
-  // ---------- lateral chromatic aberration (grows with radius) ----------
+  // ---------- lateral chromatic aberration ----------
   {
     vec2 cc  = vUV - 0.5;
     vec2 off = cc * CA_AMOUNT;
@@ -586,9 +625,9 @@ void main() {
   float l = luma(col);
   col = mix(vec3(l), col, SATURATION);
   col = mix(col, smoothstep(0.0, 1.0, col), CONTRAST);
-  col *= mix(vec3(0.97, 1.0, 1.03), vec3(1.03, 1.0, 0.97), smoothstep(0.15, 0.85, l));   // cool shadows, warm highlights
+  col *= mix(vec3(0.97, 1.0, 1.03), vec3(1.03, 1.0, 0.97), smoothstep(0.15, 0.85, l));
 
-  // ---------- film grain (animated, strongest in midtones) ----------
+  // ---------- film grain ----------
   {
     float gt = floor(uTime * 24.0);
     float g1 = ign(fragPx + 13.37 * gt) - 0.5;
@@ -598,8 +637,8 @@ void main() {
     col += (g1 + vec3(g2, -g2, g2 * 0.5) * 0.35) * gAmt;
   }
 
-  // ---------- triangular dither (kills 8-bit banding) ----------
+  // ---------- triangular dither ----------
   col += (rnd(30u) - rnd(31u)) / 255.0;
 
-  fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+  outColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
